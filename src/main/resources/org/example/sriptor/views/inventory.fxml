@@ -23,7 +23,6 @@
                         <Label styleClass="inventory-title" text="Inventory">
                            <font><Font name="System Bold" size="26.0" /></font>
                         </Label>
-                        <Label styleClass="inventory-subtitle" text="Manage products and available stock" />
                      </children>
                   </VBox>
                   <Button onAction="#manageCategories" styleClass="secondary-button" text="Manage Categories" />

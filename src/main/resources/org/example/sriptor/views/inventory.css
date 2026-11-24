@@ -13,11 +13,6 @@
     -fx-font-weight: bold;
 }
 
-.inventory-root .inventory-subtitle {
-    -fx-text-fill: #748198;
-    -fx-font-size: 13px;
-}
-
 .inventory-root .inventory-toolbar,
 .inventory-root .table-view {
     -fx-background-color: #FFFFFF;
