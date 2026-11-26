@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="inventory-root product-form-scroll" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.productDialogController">
+   <content>
+      <GridPane hgap="12.0" vgap="10.0">
+         <padding><Insets bottom="12.0" left="12.0" right="12.0" top="12.0" /></padding>
+         <columnConstraints>
+            <ColumnConstraints minWidth="110.0" />
+            <ColumnConstraints hgrow="ALWAYS" />
+         </columnConstraints>
+         <children>
+            <Label text="Product name" GridPane.rowIndex="0" />
+            <TextField fx:id="nameField" promptText="Product name" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+            <Label text="Categories" GridPane.rowIndex="1" />
+            <fx:include fx:id="categoryPicker" source="categoryPicker.fxml" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+            <HBox fx:id="costRow" alignment="CENTER_LEFT" spacing="12.0" GridPane.columnSpan="2" GridPane.rowIndex="2">
+               <children>
+                  <Label minWidth="110.0" text="Cost price (GHS)" />
+                  <TextField fx:id="costField" promptText="0.00" HBox.hgrow="ALWAYS" />
+               </children>
+            </HBox>
+            <Label text="Selling price (GHS)" GridPane.rowIndex="3" />
+            <TextField fx:id="priceField" promptText="0.00" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+            <Label text="SKU / barcode" GridPane.rowIndex="4" />
+            <TextField fx:id="skuField" promptText="Optional" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+            <Label fx:id="quantityLabel" text="Starting stock" GridPane.rowIndex="5" />
+            <TextField fx:id="quantityField" promptText="0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+         </children>
+      </GridPane>
+   </content>
+</ScrollPane>

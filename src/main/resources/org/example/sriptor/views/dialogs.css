@@ -1,0 +1,103 @@
+.app-dialog-pane {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 18px;
+    -fx-border-color: #E5EAF2;
+    -fx-border-radius: 18px;
+    -fx-border-width: 1px;
+    -fx-padding: 18px;
+    -fx-font-family: "System";
+}
+
+.app-dialog-pane > .content {
+    -fx-padding: 0;
+}
+
+.app-message-content {
+    -fx-spacing: 16px;
+    -fx-padding: 8px 4px 12px 4px;
+    -fx-min-width: 360px;
+}
+
+.dialog-icon {
+    -fx-min-width: 42px;
+    -fx-min-height: 42px;
+    -fx-max-width: 42px;
+    -fx-max-height: 42px;
+    -fx-background-radius: 50%;
+}
+
+.tone-info .dialog-icon {
+    -fx-background-color: #EAF0FF;
+}
+
+.tone-error .dialog-icon {
+    -fx-background-color: #FFF0EE;
+}
+
+.tone-confirmation .dialog-icon {
+    -fx-background-color: #EAF7F5;
+}
+
+.dialog-icon-text {
+    -fx-text-fill: #2456D8;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.tone-error .dialog-icon-text {
+    -fx-text-fill: #C3453D;
+}
+
+.tone-confirmation .dialog-icon-text {
+    -fx-text-fill: #18816F;
+}
+
+.dialog-heading {
+    -fx-text-fill: #17243A;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.dialog-message {
+    -fx-text-fill: #68778D;
+    -fx-font-size: 12px;
+}
+
+.app-message-content .text-field {
+    -fx-min-height: 38px;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 10px;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 10px;
+    -fx-border-width: 1px;
+    -fx-padding: 8px 11px;
+    -fx-text-fill: #17243A;
+}
+
+.app-message-content .text-field:focused {
+    -fx-border-color: #4C7DF0;
+}
+
+.app-dialog-pane .button {
+    -fx-background-radius: 9px;
+    -fx-padding: 8px 14px;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.app-dialog-pane .app-dialog-primary {
+    -fx-background-color: #265AFF;
+    -fx-text-fill: #FFFFFF;
+}
+
+.app-dialog-pane .app-dialog-primary:hover {
+    -fx-background-color: #1748E5;
+}
+
+.app-dialog-pane .app-dialog-secondary {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 9px;
+    -fx-text-fill: #34445C;
+}

@@ -1,0 +1,445 @@
+.users-root {
+    -fx-background-color: #F3F6FB;
+    -fx-background-radius: 20px;
+    -fx-font-family: "System";
+}
+
+.users-root .label {
+    -fx-text-fill: #17243A;
+}
+
+.users-title {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.users-subtitle {
+    -fx-text-fill: #75839A;
+    -fx-font-size: 12px;
+}
+
+.users-primary-button {
+    -fx-background-color: #265AFF;
+    -fx-background-radius: 10px;
+    -fx-text-fill: #FFFFFF;
+    -fx-padding: 10px 15px;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.users-primary-button:hover {
+    -fx-background-color: #1748E5;
+}
+
+.users-primary-button .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+}
+
+.users-summary-card,
+.users-toolbar,
+.user-card {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 15px;
+    -fx-border-color: #E5EAF2;
+    -fx-border-radius: 15px;
+    -fx-border-width: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(28, 48, 84, 0.05), 14, 0.1, 0, 3);
+}
+
+.users-summary-card {
+    -fx-padding: 13px 15px;
+    -fx-min-height: 76px;
+}
+
+.summary-caption {
+    -fx-text-fill: #75839A;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.summary-value {
+    -fx-text-fill: #17243A;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.users-toolbar {
+    -fx-spacing: 10px;
+}
+
+.users-toolbar .text-field,
+.users-toolbar .combo-box {
+    -fx-min-height: 38px;
+    -fx-pref-height: 38px;
+    -fx-max-height: 38px;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 10px;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 10px;
+    -fx-border-width: 1px;
+    -fx-text-fill: #17243A;
+    -fx-prompt-text-fill: #98A3B4;
+    -fx-font-size: 12px;
+}
+
+.users-toolbar .text-field {
+    -fx-padding: 8px 11px;
+}
+
+.users-toolbar .combo-box {
+    -fx-padding: 0 8px;
+}
+
+.users-toolbar .combo-box .list-cell {
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 0 4px;
+    -fx-font-size: 12px;
+    -fx-text-fill: #17243A;
+}
+
+.users-toolbar .combo-box .list-view .list-cell {
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-padding: 6px 10px;
+}
+
+.users-toolbar .text-field:focused,
+.users-toolbar .combo-box:focused {
+    -fx-border-color: #4C7DF0;
+    -fx-effect: dropshadow(gaussian, rgba(38, 90, 255, 0.13), 8, 0.1, 0, 2);
+}
+
+.users-scroll,
+.users-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+
+.user-card {
+    -fx-alignment: TOP_CENTER;
+    -fx-padding: 15px 16px 14px 16px;
+    -fx-spacing: 9px;
+    -fx-pref-width: 250px;
+    -fx-min-width: 230px;
+    -fx-pref-height: 270px;
+    -fx-cursor: hand;
+}
+
+.user-card:hover {
+    -fx-border-color: #B7C9F5;
+    -fx-effect: dropshadow(gaussian, rgba(38, 90, 255, 0.12), 18, 0.12, 0, 5);
+}
+
+.user-card:focused {
+    -fx-border-color: #4C7DF0;
+}
+
+.user-card-top {
+    -fx-alignment: CENTER_RIGHT;
+    -fx-min-height: 24px;
+}
+
+.role-pill {
+    -fx-background-radius: 12px;
+    -fx-padding: 5px 9px;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.role-pill.role-admin {
+    -fx-background-color: #EAF0FF;
+    -fx-text-fill: #2456D8;
+}
+
+.role-pill.role-manager {
+    -fx-background-color: #EAF7F5;
+    -fx-text-fill: #18816F;
+}
+
+.role-pill.role-cashier {
+    -fx-background-color: #FFF4E5;
+    -fx-text-fill: #A86B12;
+}
+
+.role-avatar {
+    -fx-min-width: 92px;
+    -fx-min-height: 92px;
+    -fx-pref-width: 92px;
+    -fx-pref-height: 92px;
+    -fx-max-width: 92px;
+    -fx-max-height: 92px;
+    -fx-background-radius: 50%;
+    -fx-border-radius: 50%;
+    -fx-border-width: 3px;
+    -fx-border-color: #FFFFFF;
+    -fx-effect: dropshadow(gaussian, rgba(28, 48, 84, 0.12), 10, 0.12, 0, 3);
+}
+
+.role-avatar.role-admin {
+    -fx-background-color: #DCE7FF;
+}
+
+.role-avatar.role-manager {
+    -fx-background-color: #D8F0E9;
+}
+
+.role-avatar.role-cashier {
+    -fx-background-color: #FFE9C9;
+}
+
+.role-avatar-face {
+    -fx-fill: #F0C6A7;
+}
+
+.role-avatar-hair {
+    -fx-fill: #2C3140;
+}
+
+.role-avatar.role-manager .role-avatar-hair {
+    -fx-fill: #3A302A;
+}
+
+.role-avatar.role-cashier .role-avatar-hair {
+    -fx-fill: #302A27;
+}
+
+.role-avatar-detail {
+    -fx-fill: #46342F;
+}
+
+.role-avatar-smile {
+    -fx-fill: transparent;
+    -fx-stroke: #875F52;
+    -fx-stroke-width: 1.2px;
+}
+
+.role-avatar-body {
+    -fx-fill: #4969B4;
+}
+
+.role-avatar.role-manager .role-avatar-body {
+    -fx-fill: #318B7B;
+}
+
+.role-avatar.role-cashier .role-avatar-body {
+    -fx-fill: #D38B39;
+}
+
+.user-name {
+    -fx-text-fill: #17243A;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.user-email {
+    -fx-text-fill: #75839A;
+    -fx-font-size: 11px;
+    -fx-alignment: CENTER;
+}
+
+.user-status {
+    -fx-background-radius: 12px;
+    -fx-padding: 4px 8px;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+
+.user-status.active {
+    -fx-background-color: #E8F7EF;
+    -fx-text-fill: #18864B;
+}
+
+.user-status.inactive {
+    -fx-background-color: #F0F2F6;
+    -fx-text-fill: #69778D;
+}
+
+.last-sign-in {
+    -fx-text-fill: #8A96A9;
+    -fx-font-size: 10px;
+}
+
+.users-empty-state {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 16px;
+    -fx-border-color: #E5EAF2;
+    -fx-border-radius: 16px;
+    -fx-border-width: 1px;
+}
+
+.empty-icon {
+    -fx-background-color: #EEF3FF;
+    -fx-background-radius: 50%;
+    -fx-min-width: 54px;
+    -fx-min-height: 54px;
+    -fx-max-width: 54px;
+    -fx-max-height: 54px;
+}
+
+.empty-icon .ikonli-font-icon {
+    -fx-icon-color: #5273C5;
+}
+
+.empty-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.empty-message {
+    -fx-text-fill: #75839A;
+    -fx-font-size: 12px;
+}
+
+.user-settings-dialog {
+    -fx-background-color: #FFFFFF;
+    -fx-font-family: "System";
+}
+
+.user-settings-dialog > .header-panel {
+    -fx-background-color: #F8FAFD;
+    -fx-padding: 17px 20px;
+}
+
+.user-settings-dialog > .header-panel .label {
+    -fx-text-fill: #17243A;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+}
+
+.settings-shell {
+    -fx-background-color: #FFFFFF;
+    -fx-min-height: 410px;
+    -fx-pref-height: 410px;
+}
+
+.settings-sidebar {
+    -fx-background-color: #F7F9FC;
+    -fx-border-color: transparent #E7EBF2 transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+    -fx-padding: 12px 9px;
+    -fx-spacing: 4px;
+    -fx-pref-width: 178px;
+}
+
+.settings-nav-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-text-fill: #53627A;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 9px 10px;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+}
+
+.settings-nav-button:hover {
+    -fx-background-color: #EDF2FB;
+}
+
+.settings-nav-button.selected {
+    -fx-background-color: #E7EEFF;
+    -fx-text-fill: #2456D8;
+    -fx-font-weight: bold;
+}
+
+.settings-content {
+    -fx-padding: 22px 24px;
+    -fx-spacing: 13px;
+}
+
+.settings-section {
+    -fx-spacing: 13px;
+}
+
+.settings-section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+
+.settings-section-description {
+    -fx-text-fill: #75839A;
+    -fx-font-size: 11px;
+}
+
+.settings-form-label {
+    -fx-text-fill: #53627A;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.settings-content .text-field {
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 8px;
+    -fx-text-fill: #17243A;
+    -fx-padding: 7px 10px;
+}
+
+.settings-content .combo-box {
+    -fx-min-height: 38px;
+    -fx-pref-height: 38px;
+    -fx-max-height: 38px;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 8px;
+    -fx-padding: 0 8px;
+}
+
+.settings-content .combo-box .list-cell {
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 0 4px;
+    -fx-font-size: 12px;
+    -fx-text-fill: #17243A;
+}
+
+.settings-content .combo-box .list-view .list-cell {
+    -fx-min-height: 34px;
+    -fx-pref-height: 34px;
+    -fx-padding: 6px 10px;
+}
+
+.settings-content .text-field:focused,
+.settings-content .combo-box:focused {
+    -fx-border-color: #4C7DF0;
+}
+
+.settings-danger-button {
+    -fx-background-color: #FFF1F0;
+    -fx-background-radius: 8px;
+    -fx-border-color: #F5D1CE;
+    -fx-border-radius: 8px;
+    -fx-text-fill: #B73932;
+    -fx-padding: 8px 12px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.settings-danger-button:hover {
+    -fx-background-color: #FFE5E2;
+}
+
+.settings-note {
+    -fx-background-color: #F5F7FB;
+    -fx-background-radius: 8px;
+    -fx-padding: 10px;
+    -fx-text-fill: #75839A;
+    -fx-font-size: 11px;
+}
+
+.dialog-pane.user-settings-dialog .button {
+    -fx-background-radius: 8px;
+    -fx-padding: 8px 13px;
+    -fx-font-size: 11px;
+    -fx-cursor: hand;
+}
+
+.dialog-pane.user-settings-dialog .button:default {
+    -fx-background-color: #265AFF;
+    -fx-text-fill: #FFFFFF;
+}

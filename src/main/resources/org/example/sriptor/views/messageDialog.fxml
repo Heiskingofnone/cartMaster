@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="content" spacing="16.0" styleClass="app-message-content" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.messageDialogController">
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="14.0">
+         <children>
+            <StackPane styleClass="dialog-icon">
+               <children>
+                  <Label fx:id="iconLabel" styleClass="dialog-icon-text" text="i" />
+               </children>
+            </StackPane>
+            <VBox spacing="5.0">
+               <children>
+                  <Label fx:id="headingLabel" styleClass="dialog-heading" text="Heading" wrapText="true" />
+                  <Label fx:id="messageLabel" styleClass="dialog-message" text="Message" wrapText="true" />
+               </children>
+            </VBox>
+         </children>
+      </HBox>
+      <TextField fx:id="inputField" managed="false" visible="false" />
+   </children>
+</VBox>
