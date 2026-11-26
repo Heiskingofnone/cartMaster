@@ -12,6 +12,8 @@ import org.slf4j.LoggerFactory;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import static org.example.sriptor.models.user.Role.ADMIN;
 
@@ -21,6 +23,7 @@ import static org.example.sriptor.models.user.Role.ADMIN;
 public class AuthService {
     private final connectDB dbConnect = new connectDB();
     private final Logger logger = LoggerFactory.getLogger(AuthService.class);
+    private user authenticatedUser;
 
     public AuthService() throws SQLException {
     }
@@ -52,12 +55,20 @@ public class AuthService {
     }
 
     public loginController.LoginStatus loginValidation(String email, String password){
+        authenticatedUser = null;
         if(dbConnect.getConnection() != null){
             try(Connection connection = dbConnect.getConnection()) {
                 userDAO userDao = new userDAO();
-                if(userDao.checkByEmail(email, connection)){
-                    String storedPassword = userDao.getStoredPHC(email, connection);
-                    if(hashArgon.verifyLogin(password, storedPassword)){
+                user account = userDao.findByEmail(email, connection);
+                if(account != null){
+                    String storedPassword = account.getPassword();
+                    if(Boolean.TRUE.equals(account.getIsActive())
+                            && hashArgon.verifyLogin(password, storedPassword)){
+                        userDao.updateLastSignedIn(account.getUserId(), connection);
+                        account.setPassword(null);
+                        account.setLastSignedIn(LocalDateTime.now()
+                                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                        authenticatedUser = account;
                         logger.debug("Account authentication succeeded");
                         return loginController.LoginStatus.AUTHENTIC;
                     }else{
@@ -77,6 +88,10 @@ public class AuthService {
         }
         return loginController.LoginStatus.FAILURE;
 
+    }
+
+    public user getAuthenticatedUser() {
+        return authenticatedUser;
     }
 
 

@@ -1,17 +1,15 @@
 package org.example.sriptor.controllers;
 
 import javafx.collections.FXCollections;
-import javafx.geometry.Pos;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.chart.AreaChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.OverrunStyle;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.converter.NumberStringConverter;
 import org.example.sriptor.dto.kpiSummaryDTO;
@@ -21,6 +19,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.sql.SQLException;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 
@@ -34,14 +35,25 @@ public class dashboardController {
     @FXML private Label transactionsTitle;
     @FXML private Label netProfit;
     @FXML private Label supplierDues;
+    @FXML private VBox profitCard;
     @FXML private Button refreshButton;
     @FXML private ComboBox<AnalyticsService.TimePeriod> periodComboBox;
 
     @FXML private AreaChart<String, Number> revenueChart;
     @FXML private VBox topSellersChart;
+    @FXML private Label topSellersEmpty;
+    private boolean managerMode;
+
+    public void setManagerMode(boolean managerMode) {
+        this.managerMode = managerMode;
+    }
 
     public void initialize() throws SQLException {
         logger.debug("Initializing analytics dashboard");
+        if (managerMode) {
+            profitCard.setVisible(false);
+            profitCard.setManaged(false);
+        }
         NumberAxis revenueAxis = (NumberAxis) revenueChart.getYAxis();
         revenueAxis.setTickLabelFormatter(new NumberStringConverter("#,##0.##") {
             @Override
@@ -128,43 +140,31 @@ public class dashboardController {
         var topSellers = analyticsService.topSellersFor(period);
         topSellersChart.getChildren().clear();
         if (topSellers.isEmpty()) {
-            Label emptyState = new Label("No sales in this period");
-            emptyState.getStyleClass().add("top-sellers-empty");
-            topSellersChart.getChildren().add(emptyState);
+            topSellersEmpty.setVisible(true);
+            topSellersEmpty.setManaged(true);
             return;
         }
+        topSellersEmpty.setVisible(false);
+        topSellersEmpty.setManaged(false);
 
         int maxUnitsSold = topSellers.stream()
                 .mapToInt(TopSellerDTO::getUnitsSold)
                 .max()
                 .orElse(1);
+        List<Node> rows = new ArrayList<>();
         for (TopSellerDTO seller : topSellers) {
-            double relativeWidth = (double) seller.getUnitsSold() / maxUnitsSold;
-            StackPane bar = new StackPane();
-            bar.getStyleClass().add("top-seller-track");
-            bar.setMaxWidth(Double.MAX_VALUE);
-            bar.setPrefHeight(28);
-
-            Region fill = new Region();
-            fill.getStyleClass().add("top-seller-fill");
-            fill.setMaxHeight(Double.MAX_VALUE);
-            fill.maxWidthProperty().bind(bar.widthProperty().multiply(relativeWidth));
-            fill.prefWidthProperty().bind(fill.maxWidthProperty());
-
-            Label name = new Label(seller.getProductName());
-            name.getStyleClass().add("top-seller-name");
-            name.setMaxWidth(Double.MAX_VALUE);
-            name.setTextOverrun(OverrunStyle.ELLIPSIS);
-
-            Label units = new Label(seller.getUnitsSold() + " sold");
-            units.getStyleClass().add("top-seller-units");
-
-            bar.getChildren().setAll(fill, name, units);
-            StackPane.setAlignment(fill, Pos.CENTER_LEFT);
-            StackPane.setAlignment(name, Pos.CENTER_LEFT);
-            StackPane.setAlignment(units, Pos.CENTER_RIGHT);
-            topSellersChart.getChildren().add(bar);
+            try {
+                FXMLLoader loader = new FXMLLoader(getClass().getResource(
+                        "/org/example/sriptor/views/topSellerRow.fxml"));
+                Node row = loader.load();
+                loader.<topSellerRowController>getController().setData(seller, maxUnitsSold);
+                rows.add(row);
+            } catch (IOException e) {
+                logger.error("Failed to load a top-seller row", e);
+                throw new IllegalStateException("Top sellers could not be displayed", e);
+            }
         }
+        topSellersChart.getChildren().setAll(rows);
     }
 
 

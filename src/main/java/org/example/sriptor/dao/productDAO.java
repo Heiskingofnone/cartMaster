@@ -23,6 +23,7 @@ public class productDAO {
 
     public List<product> getActiveProducts() throws SQLException {
         String sql = "SELECT p.product_id, p.product_name, p.category_id, " +
+                // A unit separator avoids ambiguity when category names contain commas.
                 "GROUP_CONCAT(c.category_name, char(31)) AS category_names, " +
                 "GROUP_CONCAT(pc.category_id, ',') AS category_ids, p.price, " +
                 "p.cost_price, p.quantity, p.image_path, p.sku " +
@@ -124,6 +125,7 @@ public class productDAO {
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.setString(1, productId);
                     statement.setString(2, item.getProductName());
+                    // Keep the first category in the legacy column; the join table retains every category.
                     statement.setString(3, categories.get(0).getId());
                     statement.setDouble(4, item.getProductPrice());
                     statement.setDouble(5, item.getProductCostPrice());
@@ -166,6 +168,7 @@ public class productDAO {
                     List<CategoryDTO> categories = resolveCategories(connection, categoryNames);
                     try (PreparedStatement statement = connection.prepareStatement(updateSql)) {
                         statement.setString(1, item.getProductName());
+                        // Preserve compatibility with reads that still use PRODUCT.category_id.
                         statement.setString(2, categories.get(0).getId());
                         statement.setDouble(3, item.getProductPrice());
                         statement.setDouble(4, item.getProductCostPrice());

@@ -8,6 +8,7 @@ import java.util.UUID;
 public class uniqueIdentification {
 
     public static UUID generateUID(){
+        // Keep this custom epoch stable because it affects the ordering of generated identifiers.
         long customEpochMillSecs = 0xF4B6A3000000L;
         return UuidCreator.getTimeOrderedEpoch(
                 Instant.ofEpochMilli(customEpochMillSecs)

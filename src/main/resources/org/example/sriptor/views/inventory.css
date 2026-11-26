@@ -137,6 +137,31 @@
     -fx-fixed-cell-size: 48px;
 }
 
+.inventory-root .list-view {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12px;
+    -fx-border-color: #E5EAF2;
+    -fx-border-radius: 12px;
+    -fx-border-width: 1px;
+    -fx-padding: 4px;
+}
+
+.inventory-root .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-padding: 9px 10px;
+    -fx-text-fill: #26364D;
+}
+
+.inventory-root .list-cell:filled:hover {
+    -fx-background-color: #F4F7FF;
+}
+
+.inventory-root .list-cell:filled:selected {
+    -fx-background-color: #EAF0FF;
+    -fx-text-fill: #2456D8;
+}
+
 .inventory-root .table-view .column-header-background {
     -fx-background-color: #F6F8FC;
     -fx-background-radius: 11px 11px 0 0;

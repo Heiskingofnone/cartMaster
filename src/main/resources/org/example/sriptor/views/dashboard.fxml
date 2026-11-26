@@ -11,7 +11,7 @@
 <?import org.example.sriptor.components.SmoothAreaChart?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="730.0" prefWidth="1230.0" styleClass="panel" stylesheets="@dashboard.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.dashboardController">
+<AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="730.0" prefWidth="1230.0" styleClass="panel" stylesheets="@dashboard.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.dashboardController">
    <children>
       <VBox spacing="4.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
          <children>
@@ -69,7 +69,7 @@
                         </VBox>
                      </children>
                   </VBox>
-                  <VBox alignment="CENTER" layoutX="22.0" layoutY="25.0" maxHeight="160.0" prefHeight="160.0" prefWidth="292.5" styleClass="card">
+                  <VBox fx:id="profitCard" alignment="CENTER" layoutX="22.0" layoutY="25.0" maxHeight="160.0" prefHeight="160.0" prefWidth="292.5" styleClass="card">
                      <children>
                         <HBox prefHeight="30.0" prefWidth="290.0">
                            <children>
@@ -219,7 +219,12 @@
                               </Label>
                            </children>
                         </HBox>
-                        <VBox fx:id="topSellersChart" fillWidth="true" spacing="3.0" VBox.vgrow="ALWAYS" />
+                        <VBox fillWidth="true" spacing="3.0" VBox.vgrow="ALWAYS">
+                           <children>
+                              <Label fx:id="topSellersEmpty" styleClass="top-sellers-empty" text="No sales in this period" visible="false" managed="false" />
+                              <VBox fx:id="topSellersChart" fillWidth="true" spacing="3.0" VBox.vgrow="ALWAYS" />
+                           </children>
+                        </VBox>
                      </children>
                      <padding>
                         <Insets bottom="5.0" left="12.0" right="12.0" top="5.0" />

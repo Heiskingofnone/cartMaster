@@ -52,16 +52,17 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
     public void createTableInstance(Connection getConnection) throws SQLException {
         logger.debug("Ensuring database tables exist");
         String sql = "CREATE TABLE IF NOT EXISTS USERS ("
-                    +"user_id TEXT NOT NULL ,"
+                    +"user_id BLOB NOT NULL PRIMARY KEY,"
                     +"first_name TEXT NOT NULL,"
                     +"last_name TEXT NOT NULL,"
                     +"email TEXT NOT NULL,"
                     +"password TEXT NOT NULL,"
-                    +"role TEXT NOT NULL CHECK(role IN ('ADMIN', 'CASHIER')),"
+                    +"role TEXT NOT NULL CHECK(role IN ('ADMIN', 'MANAGER', 'CASHIER')),"
                     +"phone_number TEXT," +
                     "is_active INTEGER NOT NULL CHECK(is_active IN(0,1)) DEFAULT 1,"
                     +"created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-                    +"updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); " +
+                    +"updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                    +"last_signed_in TEXT); " +
                 "CREATE TABLE IF NOT EXISTS SALE(" +
                 "sale_id TEXT PRIMARY KEY DEFAULT (hex(randomblob(4)))," +
                 "user_id INTEGER REFERENCES USERS(user_id)," +
@@ -117,6 +118,10 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                 ");";
         try(Statement stmt = getConnection.createStatement()){
             stmt.executeUpdate(sql);
+            // Additive checks keep existing database files compatible with newer application versions.
+            ensureColumn(getConnection, "USERS", "last_signed_in",
+                    "ALTER TABLE USERS ADD COLUMN last_signed_in TEXT");
+            migrateManagerRole(getConnection);
             ensureColumn(getConnection, "PRODUCT", "cost_price",
                     "ALTER TABLE PRODUCT ADD COLUMN cost_price DECIMAL(10,2) NOT NULL DEFAULT 0");
             ensureColumn(getConnection, "PRODUCT", "sku",
@@ -133,6 +138,7 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                 if (updated > 0) {
                     logger.info("Backfilled cost snapshots for {} existing sale items", updated);
                 }
+
             }
             try (Statement migration = getConnection.createStatement()) {
                 migration.executeUpdate("CREATE TABLE IF NOT EXISTS PRODUCT_CATEGORIES (" +
@@ -149,8 +155,86 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
         }
     }
 
+    /**
+     * Migrates the user roles in the USERS table to include the MANAGER role.
+     * This method checks if the USERS table exists and if it contains the CASHIER role but not the MANAGER role.
+     * If so, it creates a new USERS_NEW table with the updated schema, copies the data from the old USERS table,
+     * drops the old table, and renames the new table to USERS.
+     *
+     * @param connection The database connection to use for migration.
+     * @throws SQLException If an SQL error occurs during migration.
+     */
+    private void migrateManagerRole(Connection connection) throws SQLException {
+        String tableSql;
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'USERS'");
+             ResultSet resultSet = statement.executeQuery()) {
+            if (!resultSet.next()) {
+                return;
+            }
+            tableSql = resultSet.getString(1);
+        }
+        if (tableSql == null || !tableSql.toUpperCase().contains("CASHIER")
+                || tableSql.toUpperCase().contains("MANAGER")) {
+            return;
+        }
+
+        // SQLite cannot change a CHECK constraint in place, so rebuild USERS to allow MANAGER.
+        // Foreign-key enforcement must be disabled before starting the table-rebuild transaction.
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = OFF");
+        }
+        try {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("DROP TABLE IF EXISTS USERS_NEW");
+                statement.executeUpdate("CREATE TABLE USERS_NEW (" +
+                        "user_id BLOB NOT NULL PRIMARY KEY," +
+                        "first_name TEXT NOT NULL," +
+                        "last_name TEXT NOT NULL," +
+                        "email TEXT NOT NULL," +
+                        "password TEXT NOT NULL," +
+                        "role TEXT NOT NULL CHECK(role IN ('ADMIN', 'MANAGER', 'CASHIER'))," +
+                        "phone_number TEXT," +
+                        "is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0, 1))," +
+                        "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                        "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                        "last_signed_in TEXT)");
+                statement.executeUpdate("INSERT INTO USERS_NEW " +
+                        "(user_id, first_name, last_name, email, password, role, phone_number, " +
+                        "is_active, created_at, updated_at, last_signed_in) " +
+                        "SELECT user_id, first_name, last_name, email, password, role, phone_number, " +
+                        "is_active, created_at, updated_at, last_signed_in FROM USERS");
+                statement.executeUpdate("DROP TABLE USERS");
+                statement.executeUpdate("ALTER TABLE USERS_NEW RENAME TO USERS");
+            }
+            connection.commit();
+            logger.info("Migrated user roles to include Manager");
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+            }
+        }
+    }
+
+
+/**
+     * Ensures that a specific column exists in a given table. If the column does not exist, it executes the provided
+     * SQL statement to add the column.
+     *
+     * @param connection The database connection to use for checking and altering the table.
+     * @param table      The name of the table to check.
+     * @param column     The name of the column to ensure exists.
+     * @param alterSql   The SQL statement to execute if the column does not exist.
+     * @throws SQLException If an SQL error occurs during the operation.
+     */
     private void ensureColumn(Connection connection, String table, String column, String alterSql)
             throws SQLException {
+        // SQLite has no ADD COLUMN IF NOT EXISTS; inspect the schema before applying the ALTER.
         try (Statement statement = connection.createStatement();
              ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
             while (columns.next()) {

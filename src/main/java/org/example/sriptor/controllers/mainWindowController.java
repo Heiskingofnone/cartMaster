@@ -6,6 +6,7 @@ import javafx.scene.Node;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import org.example.sriptor.models.user;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,15 +19,36 @@ public class mainWindowController {
     @FXML private VBox navbar;
     @FXML private HBox dashboardNavItem;
     @FXML private HBox inventoryNavItem;
+    @FXML private HBox usersNavItem;
 
     private AnchorPane dashboardView;
     private AnchorPane inventoryView;
+    private AnchorPane usersView;
+    private user authenticatedUser;
+
+    public void setAuthenticatedUser(user authenticatedUser) {
+        this.authenticatedUser = authenticatedUser;
+    }
 
     public void initialize(){
         try {
             configureNavigationSelection();
+            usersNavItem.setManaged(isAdmin());
+            usersNavItem.setVisible(isAdmin());
             logger.debug("Loading dashboard into the main window");
-            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(getClass().getResource("/org/example/sriptor/views/dashboard.fxml")));
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/org/example/sriptor/views/dashboard.fxml")));
+            loader.setControllerFactory(type -> {
+                try {
+                    Object controller = type.getDeclaredConstructor().newInstance();
+                    if (controller instanceof dashboardController dashboardPageController) {
+                        dashboardPageController.setManagerMode(isManager());
+                    }
+                    return controller;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Unable to create the dashboard controller", e);
+                }
+            });
             dashboardView = loader.load();
             displayDashboard();
             logger.info("Main window initialized");
@@ -64,6 +86,13 @@ public class mainWindowController {
                 logger.error("Failed to load inventory view", e);
                 throw new RuntimeException(e);
             }
+        } else if (selectedItem == usersNavItem && isAdmin()) {
+            try {
+                displayUsers();
+            } catch (Exception e) {
+                logger.error("Failed to load users view", e);
+                throw new RuntimeException(e);
+            }
         } else {
             centerPanel.getChildren().clear();
         }
@@ -81,6 +110,17 @@ public class mainWindowController {
         if (inventoryView == null) {
             FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
                     getClass().getResource("/org/example/sriptor/views/inventory.fxml")));
+            loader.setControllerFactory(type -> {
+                try {
+                    Object controller = type.getDeclaredConstructor().newInstance();
+                    if (controller instanceof inventoryController inventoryPageController) {
+                        inventoryPageController.setAuthenticatedUser(authenticatedUser);
+                    }
+                    return controller;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Unable to create the inventory controller", e);
+                }
+            });
             inventoryView = loader.load();
         }
         AnchorPane.setTopAnchor(inventoryView, 0.0);
@@ -88,5 +128,39 @@ public class mainWindowController {
         AnchorPane.setBottomAnchor(inventoryView, 0.0);
         AnchorPane.setLeftAnchor(inventoryView, 0.0);
         centerPanel.getChildren().setAll(inventoryView);
+    }
+
+    private void displayUsers() throws java.io.IOException {
+        if (usersView == null) {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/org/example/sriptor/views/users.fxml")));
+            loader.setControllerFactory(type -> {
+                try {
+                    Object controller = type.getDeclaredConstructor().newInstance();
+                    if (controller instanceof usersController usersPageController) {
+                        usersPageController.setAuthenticatedUser(authenticatedUser);
+                    }
+                    return controller;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Unable to create the users page controller", e);
+                }
+            });
+            usersView = loader.load();
+        }
+        AnchorPane.setTopAnchor(usersView, 0.0);
+        AnchorPane.setRightAnchor(usersView, 0.0);
+        AnchorPane.setBottomAnchor(usersView, 0.0);
+        AnchorPane.setLeftAnchor(usersView, 0.0);
+        centerPanel.getChildren().setAll(usersView);
+    }
+
+    private boolean isAdmin() {
+        return authenticatedUser != null
+                && authenticatedUser.getRole().equals(user.Role.ADMIN.name());
+    }
+
+    private boolean isManager() {
+        return authenticatedUser != null
+                && authenticatedUser.getRole().equals(user.Role.MANAGER.name());
     }
 }

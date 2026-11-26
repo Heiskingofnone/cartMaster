@@ -12,7 +12,7 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<AnchorPane minHeight="0.0" minWidth="0.0" styleClass="inventory-root" stylesheets="@inventory.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.inventoryController">
+<AnchorPane minHeight="0.0" minWidth="0.0" styleClass="inventory-root" stylesheets="@inventory.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.inventoryController">
    <children>
       <VBox spacing="16.0" AnchorPane.bottomAnchor="20.0" AnchorPane.leftAnchor="24.0" AnchorPane.rightAnchor="24.0" AnchorPane.topAnchor="20.0">
          <children>
@@ -26,7 +26,7 @@
                      </children>
                   </VBox>
                   <Button onAction="#manageCategories" styleClass="secondary-button" text="Manage Categories" />
-                  <Button onAction="#addProduct" styleClass="primary-button" text="Add Product" />
+                  <Button fx:id="addProductButton" onAction="#addProduct" styleClass="primary-button" text="Add Product" />
                </children>
             </HBox>
             <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="inventory-toolbar">
@@ -38,6 +38,9 @@
                <padding><Insets bottom="10.0" left="14.0" right="14.0" top="10.0" /></padding>
             </HBox>
             <TableView fx:id="productTable" VBox.vgrow="ALWAYS">
+               <placeholder>
+                  <Label text="No products found. Add a product to get started." />
+               </placeholder>
                <columns>
                   <TableColumn fx:id="nameColumn" prefWidth="250.0" text="Product" />
                   <TableColumn fx:id="categoryColumn" prefWidth="180.0" text="Category" />
