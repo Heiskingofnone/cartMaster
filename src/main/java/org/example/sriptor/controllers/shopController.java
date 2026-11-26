@@ -11,14 +11,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.util.StringConverter;
 import org.example.sriptor.dao.storeDAO;
+import org.example.sriptor.dto.ShopStaffDTO;
 import org.example.sriptor.dto.StoreDTO;
-import org.example.sriptor.dto.StoreStockDTO;
-import org.example.sriptor.dto.TransferHistoryDTO;
 import org.example.sriptor.models.user;
-import org.example.sriptor.services.StoreContext;
-import org.example.sriptor.utils.uniqueIdentification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,28 +29,25 @@ public class shopController {
     @FXML private TableColumn<StoreDTO, String> shopNameColumn;
     @FXML private TableColumn<StoreDTO, String> locationColumn;
     @FXML private TableColumn<StoreDTO, String> currencyColumn;
-    @FXML private TableView<StoreStockDTO> stockTable;
-    @FXML private TableColumn<StoreStockDTO, String> productColumn;
-    @FXML private TableColumn<StoreStockDTO, String> skuColumn;
-    @FXML private TableColumn<StoreStockDTO, Integer> shopStockColumn;
-    @FXML private TableColumn<StoreStockDTO, Integer> combinedStockColumn;
+    @FXML private TableView<ShopStaffDTO> staffTable;
+    @FXML private TableColumn<ShopStaffDTO, String> staffNameColumn;
+    @FXML private TableColumn<ShopStaffDTO, String> staffEmailColumn;
+    @FXML private TableColumn<ShopStaffDTO, String> staffRoleColumn;
+    @FXML private TableColumn<ShopStaffDTO, String> staffStatusColumn;
     @FXML private TextField nameField;
     @FXML private TextField locationField;
     @FXML private ComboBox<String> currencyField;
     @FXML private Label selectedShopLabel;
     @FXML private Button saveShopButton;
-    @FXML private Button transferButton;
+    @FXML private ComboBox<ShopStaffDTO> staffSelector;
+    @FXML private Button assignStaffButton;
+    @FXML private Button removeStaffButton;
 
     private final storeDAO storeDAO = new storeDAO();
     private user authenticatedUser;
-    private Runnable onShopsChanged = () -> { };
 
     public void setAuthenticatedUser(user authenticatedUser) {
         this.authenticatedUser = authenticatedUser;
-    }
-
-    public void setOnShopsChanged(Runnable onShopsChanged) {
-        this.onShopsChanged = Objects.requireNonNull(onShopsChanged);
     }
 
     @FXML
@@ -65,25 +58,29 @@ public class shopController {
                 new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().location()));
         currencyColumn.setCellValueFactory(cell ->
                 new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().currency()));
-        productColumn.setCellValueFactory(cell ->
-                new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().productName()));
-        skuColumn.setCellValueFactory(cell ->
-                new javafx.beans.property.ReadOnlyStringWrapper(Objects.requireNonNullElse(cell.getValue().sku(), "—")));
-        shopStockColumn.setCellValueFactory(cell ->
-                new javafx.beans.property.ReadOnlyObjectWrapper<>(cell.getValue().quantity()));
-        combinedStockColumn.setCellValueFactory(cell ->
-                new javafx.beans.property.ReadOnlyObjectWrapper<>(cell.getValue().totalQuantity()));
+        staffNameColumn.setCellValueFactory(cell ->
+                new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().name()));
+        staffEmailColumn.setCellValueFactory(cell ->
+                new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().email()));
+        staffRoleColumn.setCellValueFactory(cell ->
+                new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().role()));
+        staffStatusColumn.setCellValueFactory(cell ->
+                new javafx.beans.property.ReadOnlyStringWrapper(
+                        cell.getValue().active() ? "Active" : "Inactive"));
         currencyField.setItems(FXCollections.observableArrayList(CURRENCIES));
         currencyField.setValue("GHS");
         boolean admin = authenticatedUser != null
                 && authenticatedUser.getRole().equals(user.Role.ADMIN.name());
-        boolean canTransfer = admin || authenticatedUser != null
-                && authenticatedUser.getRole().equals(user.Role.MANAGER.name());
         saveShopButton.setDisable(!admin);
-        transferButton.setDisable(!canTransfer);
+        assignStaffButton.setDisable(!admin);
+        removeStaffButton.setDisable(!admin);
+        // The controller factory supplies the signed-in user before FXML calls initialize().
         storesTable.getSelectionModel().selectedItemProperty().addListener(
                 (observable, previous, selected) -> selectShop(selected));
+        staffTable.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, selected) -> removeStaffButton.setDisable(!admin || selected == null));
         refreshShops();
+        refreshAssignableStaff();
     }
 
     @FXML
@@ -118,146 +115,54 @@ public class shopController {
     }
 
     @FXML
-    private void transferStock() {
-        StoreDTO source = storesTable.getSelectionModel().getSelectedItem();
-        if (source == null) {
-            showError("Select the source shop first.");
+    private void assignStaff() {
+        StoreDTO selectedShop = storesTable.getSelectionModel().getSelectedItem();
+        ShopStaffDTO selectedStaff = staffSelector.getValue();
+        if (selectedShop == null || selectedStaff == null) {
+            showError("Select a shop and a staff member.");
             return;
         }
         try {
-            List<StoreDTO> shops = storeDAO.getStores();
-            List<StoreDTO> destinations = shops.stream()
-                    .filter(shop -> !shop.id().equals(source.id())).toList();
-            if (destinations.isEmpty()) {
-                showError("Create another shop before transferring stock.");
-                return;
-            }
-            List<StoreStockDTO> availableStock = storeDAO.getStock(source.id()).stream()
-                    .filter(stock -> stock.quantity() > 0).toList();
-            if (availableStock.isEmpty()) {
-                showError("There is no stock available to transfer from this shop.");
-                return;
-            }
-
-            ComboBox<StoreStockDTO> products = new ComboBox<>(FXCollections.observableArrayList(availableStock));
-            products.setConverter(new StringConverter<>() {
-                @Override
-                public String toString(StoreStockDTO stock) {
-                    return stock == null ? "" : stock.productName() + " (available: " + stock.quantity() + ")";
-                }
-
-                @Override
-                public StoreStockDTO fromString(String value) {
-                    return null;
-                }
-            });
-            products.getSelectionModel().selectFirst();
-            ComboBox<StoreDTO> destination = new ComboBox<>(FXCollections.observableArrayList(destinations));
-            destination.getSelectionModel().selectFirst();
-            TextField quantity = new TextField();
-            quantity.setPromptText("Quantity");
-            quantity.setTextFormatter(new javafx.scene.control.TextFormatter<>(change ->
-                    change.getControlNewText().matches("\\d*") ? change : null));
-            TextField note = new TextField();
-            note.setPromptText("Optional note");
-
-            javafx.scene.layout.GridPane content = new javafx.scene.layout.GridPane();
-            content.setHgap(10);
-            content.setVgap(10);
-            content.addRow(0, new Label("Product"), products);
-            content.addRow(1, new Label("To shop"), destination);
-            content.addRow(2, new Label("Quantity"), quantity);
-            content.addRow(3, new Label("Note"), note);
-
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setTitle("Transfer Stock");
-            dialog.setHeaderText("From " + source.name());
-            ButtonType transfer = new ButtonType("Transfer", ButtonBar.ButtonData.OK_DONE);
-            dialog.getDialogPane().getButtonTypes().addAll(transfer, ButtonType.CANCEL);
-            dialog.getDialogPane().setContent(content);
-            dialog.getDialogPane().lookupButton(transfer).addEventFilter(
-                    javafx.event.ActionEvent.ACTION, event -> {
-                        try {
-                            StoreStockDTO stock = products.getValue();
-                            if (stock == null || destination.getValue() == null || quantity.getText().isBlank()) {
-                                throw new IllegalArgumentException("Select a product, destination, and quantity.");
-                            }
-                            int amount = Integer.parseInt(quantity.getText());
-                            storeDAO.transferStock(source.id(), destination.getValue().id(), stock.productId(),
-                                    amount, authenticatedUser == null ? null
-                                            : uniqueIdentification.uuidToBytes(authenticatedUser.getUserId()),
-                                    note.getText());
-                        } catch (IllegalArgumentException e) {
-                            event.consume();
-                            showError(e.getMessage());
-                        } catch (Exception e) {
-                            event.consume();
-                            logger.error("Failed to transfer stock", e);
-                            showError("Stock could not be transferred.");
-                        }
-                    });
-            if (dialog.showAndWait().filter(transfer::equals).isPresent()) {
-                refreshStock(source);
-            }
+            storeDAO.assignStaffToStore(selectedStaff.userId(), selectedShop.id());
+            refreshStaff(selectedShop);
+            refreshAssignableStaff();
+        } catch (IllegalArgumentException e) {
+            showError(e.getMessage());
         } catch (Exception e) {
-            logger.error("Unable to load stock transfer options", e);
-            showError("Transfer options could not be loaded.");
+            logger.error("Failed to assign staff to shop {}", selectedShop.id(), e);
+            showError("Staff could not be assigned to this shop.");
         }
     }
 
     @FXML
-    private void showTransferHistory() {
-        try {
-            TableView<TransferHistoryDTO> table = new TableView<>(
-                    FXCollections.observableArrayList(storeDAO.getTransferHistory()));
-            table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-            addHistoryColumn(table, "Date", TransferHistoryDTO::transferDate);
-            addHistoryColumn(table, "Product", TransferHistoryDTO::productName);
-            addHistoryColumn(table, "From", TransferHistoryDTO::fromShop);
-            addHistoryColumn(table, "To", TransferHistoryDTO::toShop);
-            javafx.scene.control.TableColumn<TransferHistoryDTO, Integer> quantity =
-                    new javafx.scene.control.TableColumn<>("Qty");
-            quantity.setCellValueFactory(cell ->
-                    new javafx.beans.property.ReadOnlyObjectWrapper<>(cell.getValue().quantity()));
-            table.getColumns().add(quantity);
-            addHistoryColumn(table, "By", entry -> Objects.requireNonNullElse(entry.createdBy(), "—"));
-            addHistoryColumn(table, "Note", entry -> Objects.requireNonNullElse(entry.note(), "—"));
-            table.setPrefSize(760, 360);
-
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setTitle("Transfer History");
-            dialog.setHeaderText("Recorded stock movements between shops");
-            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-            dialog.getDialogPane().setContent(table);
-            dialog.showAndWait();
-        } catch (Exception e) {
-            logger.error("Failed to show stock transfer history", e);
-            showError("Transfer history could not be loaded.");
+    private void removeStaff() {
+        StoreDTO selectedShop = storesTable.getSelectionModel().getSelectedItem();
+        ShopStaffDTO selectedStaff = staffTable.getSelectionModel().getSelectedItem();
+        if (selectedShop == null || selectedStaff == null) {
+            showError("Select a staff member to remove from this shop.");
+            return;
         }
-    }
-
-    private void addHistoryColumn(TableView<TransferHistoryDTO> table, String title,
-                                  java.util.function.Function<TransferHistoryDTO, String> value) {
-        javafx.scene.control.TableColumn<TransferHistoryDTO, String> column =
-                new javafx.scene.control.TableColumn<>(title);
-        column.setCellValueFactory(cell ->
-                new javafx.beans.property.ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        table.getColumns().add(column);
+        try {
+            storeDAO.removeStaffFromStore(selectedStaff.userId(), selectedShop.id());
+            refreshStaff(selectedShop);
+            refreshAssignableStaff();
+        } catch (Exception e) {
+            logger.error("Failed to remove staff from shop {}", selectedShop.id(), e);
+            showError("Staff could not be removed from this shop.");
+        }
     }
 
     private void selectShop(StoreDTO selected) {
         if (selected == null) {
-            selectedShopLabel.setText("Select a shop to view its stock");
-            stockTable.getItems().clear();
+            selectedShopLabel.setText("Select a shop to manage its staff");
+            staffTable.getItems().clear();
             return;
         }
-        StoreContext.setSelectedStore(selected);
-        onShopsChanged.run();
         nameField.setText(selected.name());
         locationField.setText(selected.location());
         currencyField.setValue(selected.currency());
-        selectedShopLabel.setText(selected.name() + " stock");
-        refreshStock(selected);
+        selectedShopLabel.setText(selected.name() + " staff");
+        refreshStaff(selected);
     }
 
     private void refreshShops() {
@@ -269,12 +174,21 @@ public class shopController {
         }
     }
 
-    private void refreshStock(StoreDTO shop) {
+    private void refreshStaff(StoreDTO shop) {
         try {
-            stockTable.setItems(FXCollections.observableArrayList(storeDAO.getStock(shop.id())));
+            staffTable.setItems(FXCollections.observableArrayList(storeDAO.getStaffForStore(shop.id())));
         } catch (Exception e) {
-            logger.error("Failed to load shop stock", e);
-            showError("Shop stock could not be loaded.");
+            logger.error("Failed to load staff for shop {}", shop.id(), e);
+            showError("Shop staff could not be loaded.");
+        }
+    }
+
+    private void refreshAssignableStaff() {
+        try {
+            staffSelector.setItems(FXCollections.observableArrayList(storeDAO.getAssignableStaff()));
+        } catch (Exception e) {
+            logger.error("Failed to load staff assignment options", e);
+            showError("Staff assignment options could not be loaded.");
         }
     }
 

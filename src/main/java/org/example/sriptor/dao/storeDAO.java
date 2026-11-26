@@ -5,6 +5,9 @@ import org.example.sriptor.dto.StoreDTO;
 import org.example.sriptor.dto.ShopStockBalanceDTO;
 import org.example.sriptor.dto.TransferHistoryDTO;
 import org.example.sriptor.dto.StoreStockDTO;
+import org.example.sriptor.dto.ShopStaffDTO;
+import org.example.sriptor.models.user;
+import org.example.sriptor.utils.uniqueIdentification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,15 +23,16 @@ public class storeDAO {
     private static final Logger logger = LoggerFactory.getLogger(storeDAO.class);
 
     public List<StoreDTO> getStores() throws SQLException {
-        String sql = "SELECT store_id, store_name, location, currency " +
-                "FROM STORES ORDER BY date_opened, store_name COLLATE NOCASE";
+        String sql = "SELECT store_id, store_name, location, currency, is_warehouse " +
+                "FROM STORES WHERE is_warehouse = 0 ORDER BY date_opened, store_name COLLATE NOCASE";
         try (Connection connection = new connectDB().getConnection();
              PreparedStatement statement = connection.prepareStatement(sql);
              ResultSet results = statement.executeQuery()) {
             List<StoreDTO> stores = new ArrayList<>();
             while (results.next()) {
                 stores.add(new StoreDTO(results.getString("store_id"), results.getString("store_name"),
-                        results.getString("location"), results.getString("currency")));
+                        results.getString("location"), results.getString("currency"),
+                        results.getInt("is_warehouse") == 1));
             }
             return stores;
         } catch (SQLException e) {
@@ -37,11 +41,54 @@ public class storeDAO {
         }
     }
 
+    public List<StoreDTO> getWarehouses() throws SQLException {
+        String sql = "SELECT store_id, store_name, location, currency, is_warehouse " +
+                "FROM STORES WHERE is_warehouse = 1 ORDER BY date_opened, store_name COLLATE NOCASE";
+        return loadLocations(sql);
+    }
+
+    public List<StoreDTO> getInventoryLocations() throws SQLException {
+        String sql = "SELECT store_id, store_name, location, currency, is_warehouse " +
+                "FROM STORES ORDER BY is_warehouse, date_opened, store_name COLLATE NOCASE";
+        return loadLocations(sql);
+    }
+
+    public String getDefaultWarehouseId() throws SQLException {
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT store_id FROM STORES WHERE is_warehouse = 1 " +
+                             "ORDER BY date_opened, store_id LIMIT 1");
+             ResultSet results = statement.executeQuery()) {
+            if (!results.next()) {
+                throw new SQLException("No warehouse is configured");
+            }
+            return results.getString("store_id");
+        }
+    }
+
+    private List<StoreDTO> loadLocations(String sql) throws SQLException {
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet results = statement.executeQuery()) {
+            List<StoreDTO> locations = new ArrayList<>();
+            while (results.next()) {
+                locations.add(new StoreDTO(results.getString("store_id"), results.getString("store_name"),
+                        results.getString("location"), results.getString("currency"),
+                        results.getInt("is_warehouse") == 1));
+            }
+            return locations;
+        } catch (SQLException e) {
+            logger.error("Failed to load inventory locations", e);
+            throw e;
+        }
+    }
+
     public StoreDTO saveStore(StoreDTO store) throws SQLException {
         String id = store.id() == null ? UUID.randomUUID().toString() : store.id();
         String sql = store.id() == null
                 ? "INSERT INTO STORES (store_id, store_name, location, currency) VALUES (?, ?, ?, ?)"
-                : "UPDATE STORES SET store_name = ?, location = ?, currency = ? WHERE store_id = ?";
+                : "UPDATE STORES SET store_name = ?, location = ?, currency = ? " +
+                        "WHERE store_id = ? AND is_warehouse = 0";
         try (Connection connection = new connectDB().getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             if (store.id() == null) {
@@ -64,6 +111,150 @@ public class storeDAO {
             logger.error("Failed to save shop details", e);
             throw e;
         }
+    }
+
+    public StoreDTO saveWarehouse(String id, String name, String location) throws SQLException {
+        String warehouseId = id == null ? UUID.randomUUID().toString() : id;
+        String sql = id == null
+                ? "INSERT INTO STORES (store_id, store_name, location, currency, is_warehouse) " +
+                        "VALUES (?, ?, ?, 'GHS', 1)"
+                : "UPDATE STORES SET store_name = ?, location = ? " +
+                        "WHERE store_id = ? AND is_warehouse = 1";
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (id == null) {
+                statement.setString(1, warehouseId);
+                statement.setString(2, name);
+                statement.setString(3, location);
+            } else {
+                statement.setString(1, name);
+                statement.setString(2, location);
+                statement.setString(3, id);
+            }
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Warehouse could not be saved");
+            }
+            logger.info("{} warehouse details", id == null ? "Created" : "Updated");
+            return new StoreDTO(warehouseId, name, location, "GHS", true);
+        } catch (SQLException e) {
+            logger.error("Failed to save warehouse details", e);
+            throw e;
+        }
+    }
+
+    public List<ShopStaffDTO> getStaffForStore(String storeId) throws SQLException {
+        String sql = "SELECT u.user_id, u.first_name, u.last_name, u.email, u.role, u.is_active " +
+                "FROM STORE_STAFF ss JOIN USERS u ON u.user_id = ss.user_id " +
+                "WHERE ss.store_id = ? ORDER BY LOWER(u.first_name), LOWER(u.last_name)";
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, storeId);
+            try (ResultSet results = statement.executeQuery()) {
+                List<ShopStaffDTO> staff = new ArrayList<>();
+                while (results.next()) {
+                    staff.add(mapStaff(results));
+                }
+                return staff;
+            }
+        } catch (SQLException e) {
+            logger.error("Failed to load staff for shop {}", storeId, e);
+            throw e;
+        }
+    }
+
+    public List<ShopStaffDTO> getAssignableStaff() throws SQLException {
+        String sql = "SELECT user_id, first_name, last_name, email, role, is_active " +
+                "FROM USERS WHERE is_active = 1 AND role IN ('MANAGER', 'CASHIER') " +
+                "ORDER BY LOWER(first_name), LOWER(last_name)";
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet results = statement.executeQuery()) {
+            List<ShopStaffDTO> staff = new ArrayList<>();
+            while (results.next()) {
+                staff.add(mapStaff(results));
+            }
+            return staff;
+        } catch (SQLException e) {
+            logger.error("Failed to load assignable shop staff", e);
+            throw e;
+        }
+    }
+
+    public void assignStaffToStore(UUID userId, String storeId) throws SQLException {
+        try (Connection connection = new connectDB().getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement shop = connection.prepareStatement(
+                        "SELECT 1 FROM STORES WHERE store_id = ? AND is_warehouse = 0")) {
+                    shop.setString(1, storeId);
+                    try (ResultSet result = shop.executeQuery()) {
+                        if (!result.next()) {
+                            throw new IllegalArgumentException("Staff can only be assigned to a shop.");
+                        }
+                    }
+                }
+                String role;
+                try (PreparedStatement user = connection.prepareStatement(
+                        "SELECT role, is_active FROM USERS WHERE user_id = ?")) {
+                    user.setBytes(1, uniqueIdentification.uuidToBytes(userId));
+                    try (ResultSet result = user.executeQuery()) {
+                        if (!result.next() || result.getInt("is_active") != 1) {
+                            throw new IllegalArgumentException("Select an active staff account.");
+                        }
+                        role = result.getString("role");
+                    }
+                }
+                if (!user.Role.MANAGER.name().equals(role) && !user.Role.CASHIER.name().equals(role)) {
+                    throw new IllegalArgumentException("Only Managers and Cashiers can be assigned to a shop.");
+                }
+
+                // Managers may hold several memberships; moving a Cashier replaces their previous shop.
+                if (user.Role.CASHIER.name().equals(role)) {
+                    try (PreparedStatement removePrevious = connection.prepareStatement(
+                            "DELETE FROM STORE_STAFF WHERE user_id = ?")) {
+                        removePrevious.setBytes(1, uniqueIdentification.uuidToBytes(userId));
+                        removePrevious.executeUpdate();
+                    }
+                }
+                try (PreparedStatement assign = connection.prepareStatement(
+                        "INSERT OR IGNORE INTO STORE_STAFF (store_id, user_id) VALUES (?, ?)")) {
+                    assign.setString(1, storeId);
+                    assign.setBytes(2, uniqueIdentification.uuidToBytes(userId));
+                    assign.executeUpdate();
+                }
+                connection.commit();
+                logger.info("Assigned {} to shop {}", role, storeId);
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            logger.error("Failed to assign staff to shop {}", storeId, e);
+            throw e;
+        }
+    }
+
+    public void removeStaffFromStore(UUID userId, String storeId) throws SQLException {
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "DELETE FROM STORE_STAFF WHERE user_id = ? AND store_id = ?")) {
+            statement.setBytes(1, uniqueIdentification.uuidToBytes(userId));
+            statement.setString(2, storeId);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            logger.error("Failed to remove staff from shop {}", storeId, e);
+            throw e;
+        }
+    }
+
+    private ShopStaffDTO mapStaff(ResultSet results) throws SQLException {
+        Object rawId = results.getObject("user_id");
+        UUID userId = rawId instanceof byte[] bytes
+                ? uniqueIdentification.bytesToUuid(bytes)
+                : UUID.fromString(rawId.toString());
+        String name = results.getString("first_name") + " " + results.getString("last_name");
+        return new ShopStaffDTO(userId, name.trim(), results.getString("email"),
+                results.getString("role"), results.getInt("is_active") == 1);
     }
 
     public List<StoreStockDTO> getStock(String storeId) throws SQLException {
@@ -90,8 +281,9 @@ public class storeDAO {
         }
     }
 
-    public List<ShopStockBalanceDTO> getProductStockByShop(String productId) throws SQLException {
-        String sql = "SELECT s.store_id, s.store_name, COALESCE(si.quantity, 0) AS quantity " +
+    public List<ShopStockBalanceDTO> getProductStockByLocation(String productId) throws SQLException {
+        String sql = "SELECT s.store_id, s.store_name, COALESCE(si.quantity, 0) AS quantity, " +
+                "s.is_warehouse " +
                 "FROM STORES s LEFT JOIN STORE_INVENTORY si " +
                 "ON si.store_id = s.store_id AND si.product_id = ? " +
                 "ORDER BY s.date_opened, s.store_name COLLATE NOCASE";
@@ -102,8 +294,10 @@ public class storeDAO {
                 List<ShopStockBalanceDTO> balances = new ArrayList<>();
                 while (results.next()) {
                     balances.add(new ShopStockBalanceDTO(results.getString("store_id"),
-                            results.getString("store_name"), results.getInt("quantity")));
+                            results.getString("store_name"), results.getInt("quantity"),
+                            results.getInt("is_warehouse") == 1));
                 }
+
                 return balances;
             }
         } catch (SQLException e) {
@@ -151,6 +345,7 @@ public class storeDAO {
         try (Connection connection = new connectDB().getConnection()) {
             connection.setAutoCommit(false);
             try {
+                // Keep the stock changes and audit entry atomic if transfer support is exposed in inventory.
                 try (PreparedStatement debit = connection.prepareStatement(
                         "UPDATE STORE_INVENTORY SET quantity = quantity - ?, updated_at = CURRENT_TIMESTAMP " +
                                 "WHERE store_id = ? AND product_id = ? AND quantity >= ?")) {
@@ -199,4 +394,5 @@ public class storeDAO {
             throw e;
         }
     }
+
 }

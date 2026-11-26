@@ -113,6 +113,53 @@ public class productDAO {
         }
     }
 
+    public List<product> getProductsForLocation(String storeId) throws SQLException {
+        String sql = "SELECT p.product_id, p.product_name, p.category_id, " +
+                "GROUP_CONCAT(c.category_name, char(31)) AS category_names, " +
+                "GROUP_CONCAT(pc.category_id, ',') AS category_ids, p.price, " +
+                "p.cost_price, COALESCE(si.quantity, 0) AS quantity, p.image_path, p.sku " +
+                "FROM PRODUCT p " +
+                "LEFT JOIN STORE_INVENTORY si ON si.product_id = p.product_id AND si.store_id = ? " +
+                "LEFT JOIN PRODUCT_CATEGORIES pc ON pc.product_id = p.product_id " +
+                "LEFT JOIN CATEGORY c ON c.category_id = pc.category_id " +
+                "WHERE p.is_archived = 0 " +
+                "GROUP BY p.product_id " +
+                "ORDER BY p.product_name COLLATE NOCASE";
+        try (Connection connection = openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, storeId);
+            try (ResultSet results = statement.executeQuery()) {
+                List<product> products = new ArrayList<>();
+                while (results.next()) {
+                    product item = new product(
+                            results.getString("product_name"),
+                            results.getDouble("price"),
+                            results.getDouble("cost_price"),
+                            results.getString("product_id"),
+                            results.getString("image_path"),
+                            results.getString("category_id"),
+                            results.getString("category_names"),
+                            results.getString("sku"),
+                            results.getInt("quantity"));
+                    String categoryIds = results.getString("category_ids");
+                    if (categoryIds != null && !categoryIds.isBlank()) {
+                        item.setCategoryIds(List.of(categoryIds.split(",")));
+                    }
+                    String categoryNames = results.getString("category_names");
+                    if (categoryNames != null && !categoryNames.isBlank()) {
+                        item.setCategoryNames(List.of(categoryNames.split("\u001f", -1)));
+                    }
+                    products.add(item);
+                }
+                logger.debug("Retrieved {} inventory products for selected location", products.size());
+                return products;
+            }
+        } catch (SQLException e) {
+            logger.error("Failed to load inventory for selected location", e);
+            throw e;
+        }
+    }
+
     public List<CategoryDTO> getCategories() throws SQLException {
         String sql = "SELECT category_id, category_name FROM CATEGORY ORDER BY category_name COLLATE NOCASE";
         try (Connection connection = openConnection();
@@ -168,6 +215,7 @@ public class productDAO {
         try (Connection connection = openConnection()) {
             connection.setAutoCommit(false);
             try {
+                // Persist the catalog row, initial shop stock, and category links as one operation.
                 List<CategoryDTO> categories = resolveCategories(connection, categoryNames);
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.setString(1, productId);

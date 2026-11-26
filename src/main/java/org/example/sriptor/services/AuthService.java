@@ -47,6 +47,7 @@ public class AuthService {
                 user newuser = new user(newUuid, fname, lname, email, hash, ADMIN, phoneNumber);
                 connection.setAutoCommit(false);
                 try {
+                    // A new account is usable only when its organization and first shop exist too.
                     userDao.save(newuser, connection);
                     try (java.sql.PreparedStatement organization = connection.prepareStatement(
                             "INSERT INTO ORGANIZATIONS " +

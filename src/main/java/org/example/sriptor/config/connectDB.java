@@ -19,6 +19,7 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
         try {
             connection = DriverManager.getConnection(url);
             try (Statement statement = connection.createStatement()) {
+                // SQLite enforces foreign keys per connection, so enable them for every database session.
                 statement.execute("PRAGMA foreign_keys = ON");
             }
             logger.debug("Connected to SQLite database");
@@ -118,6 +119,7 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                 "                   inventory_id TEXT                           ,\n" +
                 "                   date_opened     TEXT default CURRENT_TIMESTAMP not null,\n" +
                 "                currency        TEXT                           not null CHECK ( currency IN('GHS', 'NGN', 'USD')  )," +
+                "                is_warehouse    INTEGER NOT NULL DEFAULT 0 CHECK(is_warehouse IN (0, 1))," +
                 "                org_id          TEXT REFERENCES ORGANIZATIONS(org_id)" +
                 ");";
         try(Statement stmt = getConnection.createStatement()){
@@ -126,6 +128,14 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             ensureColumn(getConnection, "USERS", "last_signed_in",
                     "ALTER TABLE USERS ADD COLUMN last_signed_in TEXT");
             migrateManagerRole(getConnection);
+            ensureColumn(getConnection, "STORES", "org_id",
+                    "ALTER TABLE STORES ADD COLUMN org_id TEXT REFERENCES ORGANIZATIONS(org_id)");
+            ensureColumn(getConnection, "STORES", "is_warehouse",
+                    "ALTER TABLE STORES ADD COLUMN is_warehouse INTEGER NOT NULL DEFAULT 0");
+            ensureColumn(getConnection, "SALE", "store_id",
+                    "ALTER TABLE SALE ADD COLUMN store_id TEXT REFERENCES STORES(store_id)");
+            repairStoresOrganizationForeignKey(getConnection);
+            repairSaleUserForeignKey(getConnection);
             ensureColumn(getConnection, "PRODUCT", "cost_price",
                     "ALTER TABLE PRODUCT ADD COLUMN cost_price DECIMAL(10,2) NOT NULL DEFAULT 0");
             ensureColumn(getConnection, "PRODUCT", "sku",
@@ -143,7 +153,6 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                 if (updated > 0) {
                     logger.info("Backfilled cost snapshots for {} existing sale items", updated);
                 }
-
             }
             try (Statement migration = getConnection.createStatement()) {
                 migration.executeUpdate("CREATE TABLE IF NOT EXISTS PRODUCT_CATEGORIES (" +
@@ -160,15 +169,13 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
         }
     }
 
+    /**
+     * Adds the shop/warehouse inventory schema and migrates legacy aggregate stock and sales
+     * without discarding existing records.
+     */
     private void ensureShopInventorySchema(Connection connection) throws SQLException {
-        ensureColumn(connection, "STORES", "org_id",
-                "ALTER TABLE STORES ADD COLUMN org_id TEXT REFERENCES ORGANIZATIONS(org_id)");
-        repairStoresOrganizationForeignKey(connection);
-        ensureColumn(connection, "SALE", "store_id",
-                "ALTER TABLE SALE ADD COLUMN store_id TEXT REFERENCES STORES(store_id)");
-        repairSaleUserForeignKey(connection);
-
         try (Statement statement = connection.createStatement()) {
+            // Per-location stock is the source of truth; triggers keep the legacy product total in sync.
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS STORE_INVENTORY (" +
                     "store_id TEXT NOT NULL REFERENCES STORES(store_id) ON DELETE CASCADE," +
                     "product_id TEXT NOT NULL REFERENCES PRODUCT(product_id) ON DELETE CASCADE," +
@@ -190,7 +197,6 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             statement.executeUpdate("CREATE INDEX IF NOT EXISTS STORE_INVENTORY_product_idx " +
                     "ON STORE_INVENTORY(product_id)");
 
-            // Keep the legacy PRODUCT.quantity field as the combined all-shop stock total.
             statement.executeUpdate("CREATE TRIGGER IF NOT EXISTS STORE_INVENTORY_after_insert " +
                     "AFTER INSERT ON STORE_INVENTORY BEGIN " +
                     "UPDATE PRODUCT SET quantity = (SELECT COALESCE(SUM(quantity), 0) " +
@@ -206,30 +212,78 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                     "UPDATE PRODUCT SET quantity = (SELECT COALESCE(SUM(quantity), 0) " +
                     "FROM STORE_INVENTORY WHERE product_id = OLD.product_id) " +
                     "WHERE product_id = OLD.product_id; END");
-        }
 
-        try (Statement statement = connection.createStatement()) {
-            int storesCreated = statement.executeUpdate(
-                    "INSERT INTO STORES (store_id, store_name, location, currency) " +
-                            "SELECT 'DEFAULT-STORE', 'Shop 1', 'Unspecified', 'GHS' " +
-                            "WHERE NOT EXISTS (SELECT 1 FROM STORES) " +
-                            "AND (EXISTS (SELECT 1 FROM PRODUCT) OR EXISTS (SELECT 1 FROM SALE))");
-            if (storesCreated > 0) {
-                logger.info("Created a default shop for existing inventory");
+            // Keep a warehouse available for new products and stock not yet assigned to a shop.
+            statement.executeUpdate("INSERT INTO STORES " +
+                    "(store_id, store_name, location, currency, is_warehouse) " +
+                    "SELECT 'DEFAULT-WAREHOUSE', 'Warehouse', 'Unassigned stock', 'GHS', 1 " +
+                    "WHERE NOT EXISTS (SELECT 1 FROM STORES WHERE is_warehouse = 1)");
+
+            // Old sales require a regular shop for their location; don't invent one on a clean signup database.
+            int shopsCreated = statement.executeUpdate(
+                    "INSERT INTO STORES (store_id, store_name, location, currency, is_warehouse) " +
+                            "SELECT 'DEFAULT-STORE', 'Shop 1', 'Unspecified', 'GHS', 0 " +
+                            "WHERE NOT EXISTS (SELECT 1 FROM STORES WHERE is_warehouse = 0) " +
+                            "AND EXISTS (SELECT 1 FROM SALE)");
+            if (shopsCreated > 0) {
+                logger.info("Created a default shop to retain legacy sales");
             }
 
-            // Assign legacy stock and sales to one shop without changing their existing totals.
+            // Legacy aggregate stock becomes warehouse stock unless already distributed by location.
             statement.executeUpdate("INSERT OR IGNORE INTO STORE_INVENTORY (store_id, product_id, quantity) " +
-                    "SELECT (SELECT store_id FROM STORES ORDER BY date_opened, store_id LIMIT 1), " +
-                    "p.product_id, p.quantity FROM PRODUCT p " +
-                    "WHERE EXISTS (SELECT 1 FROM STORES) " +
-                    "AND NOT EXISTS (SELECT 1 FROM STORE_INVENTORY si WHERE si.product_id = p.product_id)");
-            statement.executeUpdate("UPDATE SALE SET store_id = " +
-                    "(SELECT store_id FROM STORES ORDER BY date_opened, store_id LIMIT 1) " +
-                    "WHERE store_id IS NULL AND EXISTS (SELECT 1 FROM STORES)");
+                    "SELECT (SELECT store_id FROM STORES WHERE is_warehouse = 1 " +
+                    "ORDER BY date_opened, store_id LIMIT 1), p.product_id, p.quantity " +
+                    "FROM PRODUCT p WHERE NOT EXISTS (" +
+                    "SELECT 1 FROM STORE_INVENTORY si WHERE si.product_id = p.product_id)");
+            statement.executeUpdate("UPDATE PRODUCT SET quantity = (" +
+                    "SELECT COALESCE(SUM(si.quantity), 0) FROM STORE_INVENTORY si " +
+                    "WHERE si.product_id = PRODUCT.product_id) " +
+                    "WHERE EXISTS (SELECT 1 FROM STORE_INVENTORY si " +
+                    "WHERE si.product_id = PRODUCT.product_id)");
+
+            // Historical sales without a location belong to the first regular shop, never a warehouse.
+            statement.executeUpdate("UPDATE SALE SET store_id = (" +
+                    "SELECT store_id FROM STORES WHERE is_warehouse = 0 " +
+                    "ORDER BY date_opened, store_id LIMIT 1) " +
+                    "WHERE store_id IS NULL AND EXISTS (" +
+                    "SELECT 1 FROM STORES WHERE is_warehouse = 0)");
+        }
+        ensureShopStaffSchema(connection);
+    }
+
+    private void ensureShopStaffSchema(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS STORE_STAFF (" +
+                    "store_id TEXT NOT NULL REFERENCES STORES(store_id) ON DELETE CASCADE," +
+                    "user_id BLOB NOT NULL REFERENCES USERS(user_id) ON DELETE CASCADE," +
+                    "assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                    "PRIMARY KEY(store_id, user_id))");
+            statement.executeUpdate("CREATE INDEX IF NOT EXISTS STORE_STAFF_user_idx ON STORE_STAFF(user_id)");
+            statement.executeUpdate("CREATE TRIGGER IF NOT EXISTS STORE_STAFF_cashier_single_shop " +
+                    "BEFORE INSERT ON STORE_STAFF " +
+                    "WHEN (SELECT role FROM USERS WHERE user_id = NEW.user_id) = 'CASHIER' " +
+                    "AND EXISTS (SELECT 1 FROM STORE_STAFF WHERE user_id = NEW.user_id) " +
+                    "BEGIN SELECT RAISE(ABORT, 'Cashiers can be assigned to one shop'); END");
+            statement.executeUpdate("CREATE TRIGGER IF NOT EXISTS USERS_cashier_single_shop " +
+                    "BEFORE UPDATE OF role ON USERS " +
+                    "WHEN NEW.role = 'CASHIER' AND " +
+                    "(SELECT COUNT(*) FROM STORE_STAFF WHERE user_id = NEW.user_id) > 1 " +
+                    "BEGIN SELECT RAISE(ABORT, 'A Cashier can only be assigned to one shop'); END");
+
+            // Existing staff inherit the first shop so their access remains usable after the migration.
+            statement.executeUpdate("INSERT OR IGNORE INTO STORE_STAFF (store_id, user_id) " +
+                    "SELECT (SELECT store_id FROM STORES WHERE is_warehouse = 0 " +
+                    "ORDER BY date_opened, store_id LIMIT 1), u.user_id " +
+                    "FROM USERS u WHERE u.role IN ('MANAGER', 'CASHIER') AND u.is_active = 1 " +
+                    "AND EXISTS (SELECT 1 FROM STORES WHERE is_warehouse = 0) " +
+                    "AND NOT EXISTS (SELECT 1 FROM STORE_STAFF ss WHERE ss.user_id = u.user_id)");
         }
     }
 
+    /**
+     * Rebuilds legacy STORES tables that do not reference ORGANIZATIONS.org_id,
+     * preserving shop, warehouse, and stock-location identifiers.
+     */
     private void repairStoresOrganizationForeignKey(Connection connection) throws SQLException {
         boolean hasOrganizationForeignKey = false;
         try (Statement statement = connection.createStatement();
@@ -247,9 +301,16 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             return;
         }
 
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA foreign_keys = OFF");
-        }
+        rebuildStoresWithOrganizationForeignKey(connection);
+    }
+
+    /**
+     * SQLite cannot add a foreign key in place; disable enforcement before the
+     * transaction, copy every store row, then restore enforcement afterward.
+     */
+    private void rebuildStoresWithOrganizationForeignKey(Connection connection) throws SQLException {
+        setForeignKeysEnabled(connection, false);
+        boolean originalAutoCommit = connection.getAutoCommit();
         try {
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
@@ -261,11 +322,12 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                         "inventory_id TEXT," +
                         "date_opened TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
                         "currency TEXT NOT NULL CHECK(currency IN ('GHS', 'NGN', 'USD'))," +
+                        "is_warehouse INTEGER NOT NULL DEFAULT 0 CHECK(is_warehouse IN (0, 1))," +
                         "org_id TEXT REFERENCES ORGANIZATIONS(org_id))");
                 statement.executeUpdate("INSERT INTO STORES_NEW " +
-                        "(store_name, store_id, location, inventory_id, date_opened, currency, org_id) " +
-                        "SELECT store_name, store_id, location, inventory_id, date_opened, currency, org_id " +
-                        "FROM STORES");
+                        "(store_name, store_id, location, inventory_id, date_opened, currency, is_warehouse, org_id) " +
+                        "SELECT store_name, store_id, location, inventory_id, date_opened, currency, " +
+                        "COALESCE(is_warehouse, 0), org_id FROM STORES");
                 statement.executeUpdate("DROP TABLE STORES");
                 statement.executeUpdate("ALTER TABLE STORES_NEW RENAME TO STORES");
             }
@@ -275,13 +337,15 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             connection.rollback();
             throw e;
         } finally {
-            connection.setAutoCommit(true);
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA foreign_keys = ON");
-            }
+            connection.setAutoCommit(originalAutoCommit);
+            setForeignKeysEnabled(connection, true);
         }
     }
 
+    /**
+     * Repairs only legacy SALE tables whose user_id points at the wrong USERS
+     * column, retaining every sale and its assigned store.
+     */
     private void repairSaleUserForeignKey(Connection connection) throws SQLException {
         boolean hasInvalidUserForeignKey = false;
         try (Statement statement = connection.createStatement();
@@ -299,9 +363,8 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             return;
         }
 
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA foreign_keys = OFF");
-        }
+        setForeignKeysEnabled(connection, false);
+        boolean originalAutoCommit = connection.getAutoCommit();
         try {
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
@@ -324,21 +387,14 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             connection.rollback();
             throw e;
         } finally {
-            connection.setAutoCommit(true);
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA foreign_keys = ON");
-            }
+            connection.setAutoCommit(originalAutoCommit);
+            setForeignKeysEnabled(connection, true);
         }
     }
 
     /**
-     * Migrates the user roles in the USERS table to include the MANAGER role.
-     * This method checks if the USERS table exists and if it contains the CASHIER role but not the MANAGER role.
-     * If so, it creates a new USERS_NEW table with the updated schema, copies the data from the old USERS table,
-     * drops the old table, and renames the new table to USERS.
-     *
-     * @param connection The database connection to use for migration.
-     * @throws SQLException If an SQL error occurs during migration.
+     * Rebuilds legacy USERS tables whose role constraint excludes MANAGER;
+     * copying the rows keeps existing sale and staff references intact.
      */
     private void migrateManagerRole(Connection connection) throws SQLException {
         String tableSql;
@@ -350,16 +406,14 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             }
             tableSql = resultSet.getString(1);
         }
-        if (tableSql == null || !tableSql.toUpperCase().contains("CASHIER")
-                || tableSql.toUpperCase().contains("MANAGER")) {
+        if (tableSql == null || !tableSql.toUpperCase(java.util.Locale.ROOT).contains("CASHIER")
+                || tableSql.toUpperCase(java.util.Locale.ROOT).contains("MANAGER")) {
             return;
         }
 
-        // SQLite cannot change a CHECK constraint in place, so rebuild USERS to allow MANAGER.
-        // Foreign-key enforcement must be disabled before starting the table-rebuild transaction.
-        try (Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA foreign_keys = OFF");
-        }
+        // SQLite cannot alter a CHECK constraint in place, so rebuild USERS while preserving its references.
+        setForeignKeysEnabled(connection, false);
+        boolean originalAutoCommit = connection.getAutoCommit();
         try {
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
@@ -390,13 +444,20 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
             connection.rollback();
             throw e;
         } finally {
-            connection.setAutoCommit(true);
-            try (Statement statement = connection.createStatement()) {
-                statement.execute("PRAGMA foreign_keys = ON");
-            }
+            connection.setAutoCommit(originalAutoCommit);
+            setForeignKeysEnabled(connection, true);
         }
     }
 
+    /**
+     * Controls SQLite foreign-key enforcement for table rebuilds, where it must
+     * be changed before beginning the migration transaction.
+     */
+    private void setForeignKeysEnabled(Connection connection, boolean enabled) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = " + (enabled ? "ON" : "OFF"));
+        }
+    }
 
 /**
      * Ensures that a specific column exists in a given table. If the column does not exist, it executes the provided

@@ -20,15 +20,9 @@
                   <VBox spacing="3.0" HBox.hgrow="ALWAYS">
                      <children>
                         <Label styleClass="shop-title" text="Shops" />
-                        <Label styleClass="shop-subtitle" text="Manage locations and view stock by shop. Inventory totals remain combined." />
+                        <Label styleClass="shop-subtitle" text="Configure shop details and assign team members. Manage products in Inventory." />
                      </children>
                   </VBox>
-                  <HBox spacing="8.0">
-                     <children>
-                        <Button onAction="#showTransferHistory" styleClass="shop-secondary-button" text="Transfer History" />
-                        <Button fx:id="transferButton" onAction="#transferStock" styleClass="shop-secondary-button" text="Transfer Stock" />
-                     </children>
-                  </HBox>
                </children>
             </HBox>
             <HBox spacing="14.0" VBox.vgrow="ALWAYS">
@@ -62,16 +56,24 @@
                   </VBox>
                   <VBox spacing="9.0" styleClass="shop-panel" HBox.hgrow="ALWAYS">
                      <children>
-                        <Label fx:id="selectedShopLabel" styleClass="shop-section-title" text="Select a shop to view its stock" />
-                        <TableView fx:id="stockTable" VBox.vgrow="ALWAYS">
-                           <placeholder><Label text="Select a shop to see its product quantities." /></placeholder>
+                        <Label fx:id="selectedShopLabel" styleClass="shop-section-title" text="Select a shop to manage its staff" />
+                        <Label styleClass="shop-subtitle" text="Admins can manage every shop. Managers may belong to multiple shops; Cashiers to one." wrapText="true" />
+                        <TableView fx:id="staffTable" VBox.vgrow="ALWAYS">
+                           <placeholder><Label text="Select a shop to see its assigned staff." /></placeholder>
                            <columns>
-                              <TableColumn fx:id="productColumn" prefWidth="190.0" text="Product" />
-                              <TableColumn fx:id="skuColumn" prefWidth="100.0" text="SKU" />
-                              <TableColumn fx:id="shopStockColumn" prefWidth="90.0" text="This Shop" />
-                              <TableColumn fx:id="combinedStockColumn" prefWidth="100.0" text="All Shops" />
+                              <TableColumn fx:id="staffNameColumn" prefWidth="150.0" text="Name" />
+                              <TableColumn fx:id="staffEmailColumn" prefWidth="190.0" text="Email" />
+                              <TableColumn fx:id="staffRoleColumn" prefWidth="100.0" text="Role" />
+                              <TableColumn fx:id="staffStatusColumn" prefWidth="90.0" text="Status" />
                            </columns>
                         </TableView>
+                        <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                           <children>
+                              <ComboBox fx:id="staffSelector" promptText="Choose a team member" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="assignStaffButton" onAction="#assignStaff" styleClass="shop-primary-button" text="Assign" />
+                              <Button fx:id="removeStaffButton" onAction="#removeStaff" styleClass="shop-secondary-button" text="Remove" />
+                           </children>
+                        </HBox>
                      </children>
                      <padding><Insets bottom="14.0" left="14.0" right="14.0" top="14.0" /></padding>
                   </VBox>

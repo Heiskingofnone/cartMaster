@@ -16,6 +16,13 @@ public class InventoryService {
         return productDAO.getActiveProducts();
     }
 
+    public List<product> getProductsForLocation(String storeId) throws SQLException {
+        if (storeId == null || storeId.isBlank()) {
+            throw new IllegalArgumentException("Select an inventory location");
+        }
+        return productDAO.getProductsForLocation(storeId);
+    }
+
     public List<CategoryDTO> getCategories() throws SQLException {
         return productDAO.getCategories();
     }
