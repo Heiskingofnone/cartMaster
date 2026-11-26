@@ -29,7 +29,10 @@ public class AuthService {
     }
 
     //Returns a SignupStatus enum instead, makes code more readable and understandable
-    public SignupController.SignupStatus signupNewUser(String fname, String lname, String email, String password, String phoneNumber) throws Exception{
+    public SignupController.SignupStatus signupNewUser(String fname, String lname, String email, String password,
+                                                       String phoneNumber, String companyName, String country,
+                                                       String industry, String shopName, String shopLocation,
+                                                       String currency) throws Exception {
         if(dbConnect.getConnection() != null){
             try(Connection connection = dbConnect.getConnection()) {
                 userDAO userDao = new userDAO();
@@ -37,16 +40,45 @@ public class AuthService {
                     logger.debug("Account registration rejected because the account already exists");
                     return SignupController.SignupStatus.ALREADY_EXISTS;
                 }
-                else{
-                    String hash = hashArgon.registerPasswordPHC(password);
-                    UUID newUuid = uniqueIdentification.generateUID();
-                    user newuser = new user(newUuid, fname, lname, email, hash, ADMIN, phoneNumber);
+                String hash = hashArgon.registerPasswordPHC(password);
+                UUID newUuid = uniqueIdentification.generateUID();
+                String organizationId = UUID.randomUUID().toString();
+                String storeId = UUID.randomUUID().toString();
+                user newuser = new user(newUuid, fname, lname, email, hash, ADMIN, phoneNumber);
+                connection.setAutoCommit(false);
+                try {
                     userDao.save(newuser, connection);
-                    logger.info("New account registered");
+                    try (java.sql.PreparedStatement organization = connection.prepareStatement(
+                            "INSERT INTO ORGANIZATIONS " +
+                                    "(org_id, org_name, owner_user_id, industry, country) VALUES (?, ?, ?, ?, ?)")) {
+                        organization.setString(1, organizationId);
+                        organization.setString(2, companyName);
+                        organization.setString(3, newUuid.toString());
+                        organization.setString(4, industry);
+                        organization.setString(5, country);
+                        organization.executeUpdate();
+                    }
+                    try (java.sql.PreparedStatement store = connection.prepareStatement(
+                            "INSERT INTO STORES (store_id, org_id, store_name, location, currency) " +
+                                    "VALUES (?, ?, ?, ?, ?)")) {
+                        store.setString(1, storeId);
+                        store.setString(2, organizationId);
+                        store.setString(3, shopName);
+                        store.setString(4, shopLocation);
+                        store.setString(5, currency);
+                        store.executeUpdate();
+                    }
+                    connection.commit();
+                    logger.info("Registered account, organization, and initial shop");
                     return SignupController.SignupStatus.SUCCESS;
+                } catch (Exception e) {
+                    connection.rollback();
+                    throw e;
+                } finally {
+                    connection.setAutoCommit(true);
                 }
             } catch (Exception e) {
-                logger.error("An error occurred while registering an account", e);
+                logger.error("Account, organization, and shop registration failed", e);
                 throw new RuntimeException(e);
             }
         }

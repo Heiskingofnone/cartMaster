@@ -3,10 +3,14 @@ package org.example.sriptor.controllers;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import org.example.sriptor.models.user;
+import org.example.sriptor.dao.storeDAO;
+import org.example.sriptor.dto.StoreDTO;
+import org.example.sriptor.services.StoreContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,11 +24,15 @@ public class mainWindowController {
     @FXML private HBox dashboardNavItem;
     @FXML private HBox inventoryNavItem;
     @FXML private HBox usersNavItem;
+    @FXML private HBox shopNavItem;
+    @FXML private ComboBox<StoreDTO> activeStoreSelector;
 
     private AnchorPane dashboardView;
     private AnchorPane inventoryView;
     private AnchorPane usersView;
+    private AnchorPane shopView;
     private user authenticatedUser;
+    private final storeDAO storeDAO = new storeDAO();
 
     public void setAuthenticatedUser(user authenticatedUser) {
         this.authenticatedUser = authenticatedUser;
@@ -35,6 +43,12 @@ public class mainWindowController {
             configureNavigationSelection();
             usersNavItem.setManaged(isAdmin());
             usersNavItem.setVisible(isAdmin());
+            refreshStoreSelector();
+            activeStoreSelector.valueProperty().addListener((observable, previous, selected) -> {
+                if (selected != null) {
+                    StoreContext.setSelectedStore(selected);
+                }
+            });
             logger.debug("Loading dashboard into the main window");
             FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
                     getClass().getResource("/org/example/sriptor/views/dashboard.fxml")));
@@ -93,8 +107,57 @@ public class mainWindowController {
                 logger.error("Failed to load users view", e);
                 throw new RuntimeException(e);
             }
+        } else if (selectedItem == shopNavItem) {
+            try {
+                displayShops();
+            } catch (Exception e) {
+                logger.error("Failed to load shops view", e);
+                throw new RuntimeException(e);
+            }
         } else {
             centerPanel.getChildren().clear();
+        }
+    }
+
+    private void displayShops() throws java.io.IOException {
+        if (shopView == null) {
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/org/example/sriptor/views/shop.fxml")));
+            loader.setControllerFactory(type -> {
+                try {
+                    Object controller = type.getDeclaredConstructor().newInstance();
+                    if (controller instanceof shopController shopPageController) {
+                        shopPageController.setAuthenticatedUser(authenticatedUser);
+                        shopPageController.setOnShopsChanged(this::refreshStoreSelector);
+                    }
+                    return controller;
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Unable to create the shop controller", e);
+                }
+            });
+            shopView = loader.load();
+        }
+        AnchorPane.setTopAnchor(shopView, 0.0);
+        AnchorPane.setRightAnchor(shopView, 0.0);
+        AnchorPane.setBottomAnchor(shopView, 0.0);
+        AnchorPane.setLeftAnchor(shopView, 0.0);
+        centerPanel.getChildren().setAll(shopView);
+    }
+
+    private void refreshStoreSelector() {
+        try {
+            StoreDTO selected = StoreContext.getSelectedStore();
+            var stores = javafx.collections.FXCollections.observableArrayList(storeDAO.getStores());
+            activeStoreSelector.setItems(stores);
+            StoreDTO match = selected == null ? null : stores.stream()
+                    .filter(store -> store.id().equals(selected.id())).findFirst().orElse(null);
+            activeStoreSelector.getSelectionModel().select(match == null && !stores.isEmpty() ? stores.get(0) : match);
+            if (activeStoreSelector.getValue() != null) {
+                StoreContext.setSelectedStore(activeStoreSelector.getValue());
+            }
+        } catch (java.sql.SQLException e) {
+            logger.error("Failed to load shops for the active shop selector", e);
+            throw new IllegalStateException("Shops could not be loaded", e);
         }
     }
 

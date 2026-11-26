@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<AnchorPane styleClass="shop-root" stylesheets="@shop.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.shopController">
+   <children>
+      <VBox spacing="14.0" AnchorPane.bottomAnchor="20.0" AnchorPane.leftAnchor="24.0" AnchorPane.rightAnchor="24.0" AnchorPane.topAnchor="20.0">
+         <children>
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
+               <children>
+                  <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="shop-title" text="Shops" />
+                        <Label styleClass="shop-subtitle" text="Manage locations and view stock by shop. Inventory totals remain combined." />
+                     </children>
+                  </VBox>
+                  <HBox spacing="8.0">
+                     <children>
+                        <Button onAction="#showTransferHistory" styleClass="shop-secondary-button" text="Transfer History" />
+                        <Button fx:id="transferButton" onAction="#transferStock" styleClass="shop-secondary-button" text="Transfer Stock" />
+                     </children>
+                  </HBox>
+               </children>
+            </HBox>
+            <HBox spacing="14.0" VBox.vgrow="ALWAYS">
+               <children>
+                  <VBox spacing="9.0" styleClass="shop-panel" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="shop-section-title" text="Locations" />
+                        <TableView fx:id="storesTable" VBox.vgrow="ALWAYS">
+                           <placeholder><Label text="No shops found." /></placeholder>
+                           <columns>
+                              <TableColumn fx:id="shopNameColumn" prefWidth="180.0" text="Shop" />
+                              <TableColumn fx:id="locationColumn" prefWidth="180.0" text="Location" />
+                              <TableColumn fx:id="currencyColumn" prefWidth="85.0" text="Currency" />
+                           </columns>
+                        </TableView>
+                        <HBox spacing="8.0">
+                           <children>
+                              <TextField fx:id="nameField" promptText="Shop name" HBox.hgrow="ALWAYS" />
+                              <TextField fx:id="locationField" promptText="Location" HBox.hgrow="ALWAYS" />
+                              <ComboBox fx:id="currencyField" prefWidth="100.0" />
+                           </children>
+                        </HBox>
+                        <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                           <children>
+                              <Button onAction="#newShop" styleClass="shop-secondary-button" text="New Shop" />
+                              <Button fx:id="saveShopButton" onAction="#saveShop" styleClass="shop-primary-button" text="Save Shop" />
+                           </children>
+                        </HBox>
+                     </children>
+                     <padding><Insets bottom="14.0" left="14.0" right="14.0" top="14.0" /></padding>
+                  </VBox>
+                  <VBox spacing="9.0" styleClass="shop-panel" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label fx:id="selectedShopLabel" styleClass="shop-section-title" text="Select a shop to view its stock" />
+                        <TableView fx:id="stockTable" VBox.vgrow="ALWAYS">
+                           <placeholder><Label text="Select a shop to see its product quantities." /></placeholder>
+                           <columns>
+                              <TableColumn fx:id="productColumn" prefWidth="190.0" text="Product" />
+                              <TableColumn fx:id="skuColumn" prefWidth="100.0" text="SKU" />
+                              <TableColumn fx:id="shopStockColumn" prefWidth="90.0" text="This Shop" />
+                              <TableColumn fx:id="combinedStockColumn" prefWidth="100.0" text="All Shops" />
+                           </columns>
+                        </TableView>
+                     </children>
+                     <padding><Insets bottom="14.0" left="14.0" right="14.0" top="14.0" /></padding>
+                  </VBox>
+               </children>
+            </HBox>
+         </children>
+      </VBox>
+   </children>
+</AnchorPane>

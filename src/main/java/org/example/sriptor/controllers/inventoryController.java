@@ -17,10 +17,14 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
 import org.example.sriptor.dto.CategoryDTO;
+import org.example.sriptor.dto.ShopStockBalanceDTO;
 import org.example.sriptor.models.product;
 import org.example.sriptor.models.user;
 import org.example.sriptor.services.InventoryService;
+import org.example.sriptor.services.StoreContext;
+import org.example.sriptor.dao.storeDAO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,11 +37,11 @@ import java.util.Locale;
 public class inventoryController {
     private static final Logger logger = LoggerFactory.getLogger(inventoryController.class);
     private final InventoryService inventoryService = new InventoryService();
+    private final storeDAO storeDAO = new storeDAO();
     private final ObservableList<product> products = FXCollections.observableArrayList();
     private final FilteredList<product> filteredProducts = new FilteredList<>(products, item -> true);
 
     @FXML private TextField searchField;
-    @FXML private ComboBox<String> shopSelector;
     @FXML private TableView<product> productTable;
     @FXML private TableColumn<product, String> nameColumn;
     @FXML private TableColumn<product, String> categoryColumn;
@@ -63,11 +67,6 @@ public class inventoryController {
             addProductButton.setTooltip(new javafx.scene.control.Tooltip(
                     "Only an Admin can add products and set their prices."));
         }
-        shopSelector.setItems(FXCollections.observableArrayList("Shop 1"));
-        shopSelector.getSelectionModel().selectFirst();
-        shopSelector.setDisable(true);
-        shopSelector.setTooltip(new javafx.scene.control.Tooltip(
-                "Shop selection will be available when multi-shop inventory is implemented."));
         nameColumn.setCellValueFactory(cell ->
                 new javafx.beans.property.ReadOnlyStringWrapper(cell.getValue().getProductName()));
         categoryColumn.setCellValueFactory(cell ->
@@ -111,6 +110,14 @@ public class inventoryController {
             productDialogController formController = loader.getController();
             formController.setData(categories, existingProduct);
             formController.setManagerMode(managerMode);
+            if (existingProduct == null) {
+                var activeShop = StoreContext.getSelectedStore();
+                if (activeShop == null) {
+                    showError("Select an active shop before adding a product.");
+                    return;
+                }
+                formController.setStockLocation(activeShop.name());
+            }
 
             Dialog<ButtonType> dialog = new Dialog<>();
             boolean editing = existingProduct != null;
@@ -136,7 +143,8 @@ public class inventoryController {
                                 inventoryService.addProduct(formController.getName(), selectedCategories,
                                         cost, price, formController.getSku(),
                                         formController.getQuantity().isBlank()
-                                                ? 0 : Integer.parseInt(formController.getQuantity()));
+                                                ? 0 : Integer.parseInt(formController.getQuantity()),
+                                        StoreContext.getSelectedStore().id());
                             }
                         } catch (NumberFormatException e) {
                             event.consume();
@@ -214,6 +222,29 @@ public class inventoryController {
                 "Unable to complete this action", message, AppDialogService.Kind.ERROR);
     }
 
+    private void showProductStock(product item) {
+        try {
+            List<ShopStockBalanceDTO> balances = storeDAO.getProductStockByShop(item.getProductId());
+            VBox content = new VBox(10);
+            content.setPadding(new javafx.geometry.Insets(8));
+            content.getChildren().add(new Label("Combined stock: " + item.getProductQuantity()));
+            for (ShopStockBalanceDTO balance : balances) {
+                content.getChildren().add(new Label(balance.storeName() + ": " + balance.quantity()));
+            }
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("Stock by Shop");
+            dialog.setHeaderText(item.getProductName());
+            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            dialog.getDialogPane().getStylesheets().add(Objects.requireNonNull(
+                    getClass().getResource("/org/example/sriptor/views/inventory.css")).toExternalForm());
+            dialog.getDialogPane().setContent(content);
+            dialog.showAndWait();
+        } catch (SQLException e) {
+            logger.error("Failed to load per-shop stock for product {}", item.getProductId(), e);
+            showError("Per-shop stock could not be loaded.");
+        }
+    }
+
     private final class StatusCell extends TableCell<product, String> {
         private final Label status;
 
@@ -242,19 +273,22 @@ public class inventoryController {
     }
 
     private final class ActionsCell extends TableCell<product, Void> {
-        private final Button editButton;
+        private final HBox buttons = new HBox(6);
+        private final Button editButton = new Button("Edit");
+        private final Button stockButton = new Button("By shop");
 
         private ActionsCell() {
-            try {
-                FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
-                        getClass().getResource("/org/example/sriptor/views/inventoryEditButton.fxml")));
-                editButton = loader.load();
-            } catch (IOException e) {
-                throw new IllegalStateException("Inventory edit button could not be loaded", e);
-            }
+            editButton.getStyleClass().add("secondary-button");
+            stockButton.getStyleClass().add("secondary-button");
+            buttons.getChildren().addAll(editButton, stockButton);
             editButton.setOnAction(event -> {
                 if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
                     editProduct(getTableView().getItems().get(getIndex()));
+                }
+            });
+            stockButton.setOnAction(event -> {
+                if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
+                    showProductStock(getTableView().getItems().get(getIndex()));
                 }
             });
         }
@@ -262,7 +296,7 @@ public class inventoryController {
         @Override
         protected void updateItem(Void item, boolean empty) {
             super.updateItem(item, empty);
-            setGraphic(empty ? null : editButton);
+            setGraphic(empty ? null : buttons);
         }
     }
 }

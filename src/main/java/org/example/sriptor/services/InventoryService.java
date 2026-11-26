@@ -40,14 +40,24 @@ public class InventoryService {
     }
 
     public void addProduct(String name, List<String> categories, double costPrice, double sellingPrice,
-                           String sku, int startingQuantity) throws SQLException {
+                           String sku, int startingQuantity, String storeId) throws SQLException {
         List<String> normalizedCategories = normalizeCategoryNames(categories);
         String normalizedName = validateProductFields(name, normalizedCategories, costPrice, sellingPrice,
                 startingQuantity);
+        if (storeId == null || storeId.isBlank()) {
+            throw new IllegalArgumentException("Select a shop for the starting stock");
+        }
         productDAO.addProduct(new product(
                 normalizedName, sellingPrice, costPrice, null, null, null,
                 String.join(", ", normalizedCategories), normalizeOptionalText(sku), startingQuantity),
-                normalizedCategories);
+                normalizedCategories, storeId);
+    }
+
+    public List<product> getAvailableProducts(String storeId) throws SQLException {
+        if (storeId == null || storeId.isBlank()) {
+            throw new IllegalArgumentException("Select a shop to load its products");
+        }
+        return productDAO.getAvailableProducts(storeId);
     }
 
     public void updateProduct(product item, String name, List<String> categories, double costPrice,

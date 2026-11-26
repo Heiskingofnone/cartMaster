@@ -19,6 +19,7 @@ public class productDialogController {
     @FXML private TextField skuField;
     @FXML private TextField quantityField;
     @FXML private Label quantityLabel;
+    @FXML private Label stockLocationLabel;
     @FXML private HBox costRow;
     @FXML private categoryPickerController categoryPickerController;
 
@@ -45,6 +46,8 @@ public class productDialogController {
         quantityField.setVisible(false);
         quantityLabel.setManaged(false);
         quantityLabel.setVisible(false);
+        stockLocationLabel.setManaged(false);
+        stockLocationLabel.setVisible(false);
     }
 
     public void setManagerMode(boolean managerMode) {
@@ -53,6 +56,10 @@ public class productDialogController {
             costRow.setVisible(false);
             priceField.setDisable(true);
         }
+    }
+
+    public void setStockLocation(String storeName) {
+        stockLocationLabel.setText("Initial quantity for " + storeName);
     }
 
     public String getName() {

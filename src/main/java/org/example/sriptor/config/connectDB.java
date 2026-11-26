@@ -18,6 +18,9 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
         logger.debug("Attempting to connect to SQLite database at {}", url);
         try {
             connection = DriverManager.getConnection(url);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+            }
             logger.debug("Connected to SQLite database");
         } catch (SQLException e) {
             logger.error("Failed to connect to SQLite database", e);
@@ -65,7 +68,7 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                     +"last_signed_in TEXT); " +
                 "CREATE TABLE IF NOT EXISTS SALE(" +
                 "sale_id TEXT PRIMARY KEY DEFAULT (hex(randomblob(4)))," +
-                "user_id INTEGER REFERENCES USERS(user_id)," +
+                "    user_id BLOB REFERENCES USERS(user_id)," +
                 "sale_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
                 "total_amount DECIMAL(10,2) NOT NULL ); " +
                 "CREATE TABLE IF NOT EXISTS CATEGORY(" +
@@ -114,7 +117,8 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                 "                   location        TEXT                           not null,\n" +
                 "                   inventory_id TEXT                           ,\n" +
                 "                   date_opened     TEXT default CURRENT_TIMESTAMP not null,\n" +
-                "                currency        TEXT                           not null CHECK ( currency IN('GHS', 'NGN', 'USD')  )" +
+                "                currency        TEXT                           not null CHECK ( currency IN('GHS', 'NGN', 'USD')  )," +
+                "                org_id          TEXT REFERENCES ORGANIZATIONS(org_id)" +
                 ");";
         try(Statement stmt = getConnection.createStatement()){
             stmt.executeUpdate(sql);
@@ -130,6 +134,7 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
                     "ALTER TABLE PRODUCT ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0");
             ensureColumn(getConnection, "SALE_ITEMS", "cost_price_at_sale",
                     "ALTER TABLE SALE_ITEMS ADD COLUMN cost_price_at_sale DECIMAL(10,2)");
+            ensureShopInventorySchema(getConnection);
             try (Statement statement = getConnection.createStatement()) {
                 int updated = statement.executeUpdate(
                         "UPDATE SALE_ITEMS SET cost_price_at_sale = " +
@@ -152,6 +157,177 @@ private static final Logger logger = LoggerFactory.getLogger(connectDB.class);
         } catch (SQLException e) {
             logger.error("Failed to ensure database tables exist", e);
             throw e;
+        }
+    }
+
+    private void ensureShopInventorySchema(Connection connection) throws SQLException {
+        ensureColumn(connection, "STORES", "org_id",
+                "ALTER TABLE STORES ADD COLUMN org_id TEXT REFERENCES ORGANIZATIONS(org_id)");
+        repairStoresOrganizationForeignKey(connection);
+        ensureColumn(connection, "SALE", "store_id",
+                "ALTER TABLE SALE ADD COLUMN store_id TEXT REFERENCES STORES(store_id)");
+        repairSaleUserForeignKey(connection);
+
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS STORE_INVENTORY (" +
+                    "store_id TEXT NOT NULL REFERENCES STORES(store_id) ON DELETE CASCADE," +
+                    "product_id TEXT NOT NULL REFERENCES PRODUCT(product_id) ON DELETE CASCADE," +
+                    "quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0)," +
+                    "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                    "PRIMARY KEY(store_id, product_id))");
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS INVENTORY_TRANSFERS (" +
+                    "transfer_id TEXT NOT NULL PRIMARY KEY DEFAULT (hex(randomblob(16)))," +
+                    "from_store_id TEXT NOT NULL REFERENCES STORES(store_id)," +
+                    "to_store_id TEXT NOT NULL REFERENCES STORES(store_id)," +
+                    "product_id TEXT NOT NULL REFERENCES PRODUCT(product_id)," +
+                    "quantity INTEGER NOT NULL CHECK(quantity > 0)," +
+                    "created_by BLOB REFERENCES USERS(user_id)," +
+                    "transfer_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                    "note TEXT," +
+                    "CHECK(from_store_id <> to_store_id))");
+            statement.executeUpdate("CREATE INDEX IF NOT EXISTS SALE_store_date_idx " +
+                    "ON SALE(store_id, sale_date)");
+            statement.executeUpdate("CREATE INDEX IF NOT EXISTS STORE_INVENTORY_product_idx " +
+                    "ON STORE_INVENTORY(product_id)");
+
+            // Keep the legacy PRODUCT.quantity field as the combined all-shop stock total.
+            statement.executeUpdate("CREATE TRIGGER IF NOT EXISTS STORE_INVENTORY_after_insert " +
+                    "AFTER INSERT ON STORE_INVENTORY BEGIN " +
+                    "UPDATE PRODUCT SET quantity = (SELECT COALESCE(SUM(quantity), 0) " +
+                    "FROM STORE_INVENTORY WHERE product_id = NEW.product_id) " +
+                    "WHERE product_id = NEW.product_id; END");
+            statement.executeUpdate("CREATE TRIGGER IF NOT EXISTS STORE_INVENTORY_after_update " +
+                    "AFTER UPDATE OF quantity ON STORE_INVENTORY BEGIN " +
+                    "UPDATE PRODUCT SET quantity = (SELECT COALESCE(SUM(quantity), 0) " +
+                    "FROM STORE_INVENTORY WHERE product_id = NEW.product_id) " +
+                    "WHERE product_id = NEW.product_id; END");
+            statement.executeUpdate("CREATE TRIGGER IF NOT EXISTS STORE_INVENTORY_after_delete " +
+                    "AFTER DELETE ON STORE_INVENTORY BEGIN " +
+                    "UPDATE PRODUCT SET quantity = (SELECT COALESCE(SUM(quantity), 0) " +
+                    "FROM STORE_INVENTORY WHERE product_id = OLD.product_id) " +
+                    "WHERE product_id = OLD.product_id; END");
+        }
+
+        try (Statement statement = connection.createStatement()) {
+            int storesCreated = statement.executeUpdate(
+                    "INSERT INTO STORES (store_id, store_name, location, currency) " +
+                            "SELECT 'DEFAULT-STORE', 'Shop 1', 'Unspecified', 'GHS' " +
+                            "WHERE NOT EXISTS (SELECT 1 FROM STORES) " +
+                            "AND (EXISTS (SELECT 1 FROM PRODUCT) OR EXISTS (SELECT 1 FROM SALE))");
+            if (storesCreated > 0) {
+                logger.info("Created a default shop for existing inventory");
+            }
+
+            // Assign legacy stock and sales to one shop without changing their existing totals.
+            statement.executeUpdate("INSERT OR IGNORE INTO STORE_INVENTORY (store_id, product_id, quantity) " +
+                    "SELECT (SELECT store_id FROM STORES ORDER BY date_opened, store_id LIMIT 1), " +
+                    "p.product_id, p.quantity FROM PRODUCT p " +
+                    "WHERE EXISTS (SELECT 1 FROM STORES) " +
+                    "AND NOT EXISTS (SELECT 1 FROM STORE_INVENTORY si WHERE si.product_id = p.product_id)");
+            statement.executeUpdate("UPDATE SALE SET store_id = " +
+                    "(SELECT store_id FROM STORES ORDER BY date_opened, store_id LIMIT 1) " +
+                    "WHERE store_id IS NULL AND EXISTS (SELECT 1 FROM STORES)");
+        }
+    }
+
+    private void repairStoresOrganizationForeignKey(Connection connection) throws SQLException {
+        boolean hasOrganizationForeignKey = false;
+        try (Statement statement = connection.createStatement();
+             ResultSet foreignKeys = statement.executeQuery("PRAGMA foreign_key_list(STORES)")) {
+            while (foreignKeys.next()) {
+                if ("ORGANIZATIONS".equalsIgnoreCase(foreignKeys.getString("table"))
+                        && "org_id".equalsIgnoreCase(foreignKeys.getString("from"))
+                        && "org_id".equalsIgnoreCase(foreignKeys.getString("to"))) {
+                    hasOrganizationForeignKey = true;
+                    break;
+                }
+            }
+        }
+        if (hasOrganizationForeignKey) {
+            return;
+        }
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = OFF");
+        }
+        try {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("DROP TABLE IF EXISTS STORES_NEW");
+                statement.executeUpdate("CREATE TABLE STORES_NEW (" +
+                        "store_name TEXT NOT NULL," +
+                        "store_id TEXT NOT NULL PRIMARY KEY," +
+                        "location TEXT NOT NULL," +
+                        "inventory_id TEXT," +
+                        "date_opened TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                        "currency TEXT NOT NULL CHECK(currency IN ('GHS', 'NGN', 'USD'))," +
+                        "org_id TEXT REFERENCES ORGANIZATIONS(org_id))");
+                statement.executeUpdate("INSERT INTO STORES_NEW " +
+                        "(store_name, store_id, location, inventory_id, date_opened, currency, org_id) " +
+                        "SELECT store_name, store_id, location, inventory_id, date_opened, currency, org_id " +
+                        "FROM STORES");
+                statement.executeUpdate("DROP TABLE STORES");
+                statement.executeUpdate("ALTER TABLE STORES_NEW RENAME TO STORES");
+            }
+            connection.commit();
+            logger.info("Repaired the STORES organization foreign key");
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+            }
+        }
+    }
+
+    private void repairSaleUserForeignKey(Connection connection) throws SQLException {
+        boolean hasInvalidUserForeignKey = false;
+        try (Statement statement = connection.createStatement();
+             ResultSet foreignKeys = statement.executeQuery("PRAGMA foreign_key_list(SALE)")) {
+            while (foreignKeys.next()) {
+                if ("USERS".equalsIgnoreCase(foreignKeys.getString("table"))
+                        && "user_id".equalsIgnoreCase(foreignKeys.getString("from"))
+                        && !"user_id".equalsIgnoreCase(foreignKeys.getString("to"))) {
+                    hasInvalidUserForeignKey = true;
+                    break;
+                }
+            }
+        }
+        if (!hasInvalidUserForeignKey) {
+            return;
+        }
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = OFF");
+        }
+        try {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.executeUpdate("DROP TABLE IF EXISTS SALE_NEW");
+                statement.executeUpdate("CREATE TABLE SALE_NEW (" +
+                        "sale_id TEXT NOT NULL PRIMARY KEY DEFAULT (hex(randomblob(4)))," +
+                        "user_id BLOB REFERENCES USERS(user_id)," +
+                        "sale_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+                        "total_amount DECIMAL(10,2) NOT NULL," +
+                        "store_id TEXT REFERENCES STORES(store_id))");
+                statement.executeUpdate("INSERT INTO SALE_NEW " +
+                        "(sale_id, user_id, sale_date, total_amount, store_id) " +
+                        "SELECT sale_id, user_id, sale_date, total_amount, store_id FROM SALE");
+                statement.executeUpdate("DROP TABLE SALE");
+                statement.executeUpdate("ALTER TABLE SALE_NEW RENAME TO SALE");
+            }
+            connection.commit();
+            logger.info("Repaired the SALE user foreign key");
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA foreign_keys = ON");
+            }
         }
     }
 

@@ -66,6 +66,53 @@ public class productDAO {
         }
     }
 
+    public List<product> getAvailableProducts(String storeId) throws SQLException {
+        String sql = "SELECT p.product_id, p.product_name, p.category_id, " +
+                "GROUP_CONCAT(c.category_name, char(31)) AS category_names, " +
+                "GROUP_CONCAT(pc.category_id, ',') AS category_ids, p.price, " +
+                "p.cost_price, si.quantity, p.image_path, p.sku " +
+                "FROM PRODUCT p " +
+                "JOIN STORE_INVENTORY si ON si.product_id = p.product_id AND si.store_id = ? " +
+                "LEFT JOIN PRODUCT_CATEGORIES pc ON pc.product_id = p.product_id " +
+                "LEFT JOIN CATEGORY c ON c.category_id = pc.category_id " +
+                "WHERE p.is_archived = 0 AND si.quantity > 0 " +
+                "GROUP BY p.product_id " +
+                "ORDER BY p.product_name COLLATE NOCASE";
+        try (Connection connection = openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, storeId);
+            try (ResultSet results = statement.executeQuery()) {
+                List<product> products = new ArrayList<>();
+                while (results.next()) {
+                    product item = new product(
+                            results.getString("product_name"),
+                            results.getDouble("price"),
+                            results.getDouble("cost_price"),
+                            results.getString("product_id"),
+                            results.getString("image_path"),
+                            results.getString("category_id"),
+                            results.getString("category_names"),
+                            results.getString("sku"),
+                            results.getInt("quantity"));
+                    String categoryIds = results.getString("category_ids");
+                    if (categoryIds != null && !categoryIds.isBlank()) {
+                        item.setCategoryIds(List.of(categoryIds.split(",")));
+                    }
+                    String categoryNames = results.getString("category_names");
+                    if (categoryNames != null && !categoryNames.isBlank()) {
+                        item.setCategoryNames(List.of(categoryNames.split("\u001f", -1)));
+                    }
+                    products.add(item);
+                }
+                logger.debug("Retrieved {} sellable products for selected shop", products.size());
+                return products;
+            }
+        } catch (SQLException e) {
+            logger.error("Failed to load sellable products for selected shop", e);
+            throw e;
+        }
+    }
+
     public List<CategoryDTO> getCategories() throws SQLException {
         String sql = "SELECT category_id, category_name FROM CATEGORY ORDER BY category_name COLLATE NOCASE";
         try (Connection connection = openConnection();
@@ -114,7 +161,7 @@ public class productDAO {
         }
     }
 
-    public void addProduct(product item, List<String> categoryNames) throws SQLException {
+    public void addProduct(product item, List<String> categoryNames, String storeId) throws SQLException {
         String sql = "INSERT INTO PRODUCT(product_id, product_name, category_id, price, cost_price, quantity, " +
                 "image_path, sku) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         String productId = UUID.randomUUID().toString();
@@ -133,6 +180,15 @@ public class productDAO {
                     statement.setString(7, item.getImagePath());
                     statement.setString(8, item.getSku());
                     statement.executeUpdate();
+                }
+                try (PreparedStatement stockStatement = connection.prepareStatement(
+                        "INSERT INTO STORE_INVENTORY (store_id, product_id, quantity) VALUES (?, ?, ?)")) {
+                    stockStatement.setString(1, storeId);
+                    stockStatement.setString(2, productId);
+                    stockStatement.setInt(3, item.getProductQuantity());
+                    if (stockStatement.executeUpdate() != 1) {
+                        throw new SQLException("Cannot add product stock because no shop exists");
+                    }
                 }
                 try (PreparedStatement categoryStatement = connection.prepareStatement(
                         "INSERT INTO PRODUCT_CATEGORIES(product_id, category_id) VALUES (?, ?)")) {

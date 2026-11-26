@@ -1,0 +1,73 @@
+.shop-root {
+    -fx-background-color: #F3F6FB;
+    -fx-background-radius: 20px;
+    -fx-font-family: "System";
+}
+
+.shop-root .label {
+    -fx-text-fill: #17243A;
+}
+
+.shop-title {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.shop-subtitle {
+    -fx-text-fill: #75839A;
+    -fx-font-size: 12px;
+}
+
+.shop-section-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.shop-panel {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 15px;
+    -fx-border-color: #E5EAF2;
+    -fx-border-radius: 15px;
+    -fx-border-width: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(28, 48, 84, 0.05), 14, 0.1, 0, 3);
+}
+
+.shop-root .text-field,
+.shop-root .combo-box {
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8px;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 8px;
+    -fx-text-fill: #17243A;
+    -fx-padding: 7px 10px;
+}
+
+.shop-primary-button,
+.shop-secondary-button {
+    -fx-background-radius: 8px;
+    -fx-padding: 8px 12px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.shop-primary-button {
+    -fx-background-color: #265AFF;
+    -fx-text-fill: #FFFFFF;
+}
+
+.shop-secondary-button {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #DCE4F0;
+    -fx-border-radius: 8px;
+    -fx-text-fill: #34445C;
+}
+
+.shop-root .table-view {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E5EAF2;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+}

@@ -129,4 +129,5 @@ public class posController {
         AppDialogService.showMessage(productGrid.getScene().getWindow(), title,
                 title, content, AppDialogService.Kind.INFO);
     }
+
 }

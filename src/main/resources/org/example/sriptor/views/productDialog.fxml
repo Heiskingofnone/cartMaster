@@ -34,6 +34,7 @@
             <TextField fx:id="skuField" promptText="Optional" GridPane.columnIndex="1" GridPane.rowIndex="4" />
             <Label fx:id="quantityLabel" text="Starting stock" GridPane.rowIndex="5" />
             <TextField fx:id="quantityField" promptText="0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+            <Label fx:id="stockLocationLabel" styleClass="toolbar-label" GridPane.columnSpan="2" GridPane.rowIndex="6" />
          </children>
       </GridPane>
    </content>
