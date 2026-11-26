@@ -10,10 +10,13 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.example.sriptor.models.user;
 
+import java.util.Locale;
+
 public class userCardController {
     @FXML private VBox card;
     @FXML private Label roleLabel;
     @FXML private StackPane avatar;
+    @FXML private Label initialsLabel;
     @FXML private Label nameLabel;
     @FXML private Label emailLabel;
     @FXML private Label statusLabel;
@@ -30,7 +33,11 @@ public class userCardController {
         roleLabel.setText(user.Role.valueOf(account.getRole()).toString());
         roleLabel.getStyleClass().add(roleClass);
         avatar.getStyleClass().add(roleClass);
-        nameLabel.setText(account.getFirstName() + " " + account.getLastName());
+        String firstName = account.getFirstName() == null ? "" : account.getFirstName().trim();
+        String lastName = account.getLastName() == null ? "" : account.getLastName().trim();
+        String initials = initialOf(firstName) + initialOf(lastName);
+        initialsLabel.setText(initials.isEmpty() ? "?" : initials.toUpperCase(Locale.ROOT));
+        nameLabel.setText((firstName + " " + lastName).trim());
         emailLabel.setText(account.getEmail());
         statusLabel.setText(Boolean.TRUE.equals(account.getIsActive()) ? "●  Active" : "Inactive");
         statusLabel.getStyleClass().add(Boolean.TRUE.equals(account.getIsActive()) ? "active" : "inactive");
@@ -38,6 +45,10 @@ public class userCardController {
         card.setAccessibleRole(AccessibleRole.BUTTON);
         card.setAccessibleText("Edit " + nameLabel.getText() + ", " + roleLabel.getText());
         this.openSettings = openSettings;
+    }
+
+    private String initialOf(String name) {
+        return name.isEmpty() ? "" : name.substring(0, 1);
     }
 
     @FXML

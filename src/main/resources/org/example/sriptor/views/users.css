@@ -189,42 +189,18 @@
     -fx-background-color: #FFE9C9;
 }
 
-.role-avatar-face {
-    -fx-fill: #F0C6A7;
+.role-avatar-initials {
+    -fx-text-fill: #2456D8;
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
 }
 
-.role-avatar-hair {
-    -fx-fill: #2C3140;
+.role-avatar.role-manager .role-avatar-initials {
+    -fx-text-fill: #18816F;
 }
 
-.role-avatar.role-manager .role-avatar-hair {
-    -fx-fill: #3A302A;
-}
-
-.role-avatar.role-cashier .role-avatar-hair {
-    -fx-fill: #302A27;
-}
-
-.role-avatar-detail {
-    -fx-fill: #46342F;
-}
-
-.role-avatar-smile {
-    -fx-fill: transparent;
-    -fx-stroke: #875F52;
-    -fx-stroke-width: 1.2px;
-}
-
-.role-avatar-body {
-    -fx-fill: #4969B4;
-}
-
-.role-avatar.role-manager .role-avatar-body {
-    -fx-fill: #318B7B;
-}
-
-.role-avatar.role-cashier .role-avatar-body {
-    -fx-fill: #D38B39;
+.role-avatar.role-cashier .role-avatar-initials {
+    -fx-text-fill: #A86B12;
 }
 
 .user-name {
