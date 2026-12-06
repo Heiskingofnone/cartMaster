@@ -1,13 +1,10 @@
 package org.example.sriptor.controllers;
 
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
-import javafx.scene.image.Image;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.GridPane;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.text.Text;
-import javafx.stage.Stage;
 import org.example.sriptor.models.cart;
 import org.example.sriptor.models.product;
 import org.example.sriptor.models.saleItem;
@@ -129,13 +126,8 @@ public class posController {
 
     }
     private void showAlert(String title, String content){
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        String iconPath = "/org/example/sriptor/assets/logo.png"; //stores the path of our app icon into a string
-        Stage stage = (Stage) alert.getDialogPane().getScene().getWindow();
-        stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream(iconPath))));
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(content);
-        alert.showAndWait();
+        AppDialogService.showMessage(productGrid.getScene().getWindow(), title,
+                title, content, AppDialogService.Kind.INFO);
     }
+
 }

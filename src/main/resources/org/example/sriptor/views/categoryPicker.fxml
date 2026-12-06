@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="6.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.categoryPickerController">
+   <fx:define>
+      <ContextMenu fx:id="suggestions" />
+   </fx:define>
+   <children>
+      <HBox alignment="CENTER_LEFT" spacing="4.0">
+         <children>
+            <TextField fx:id="categoryField" onAction="#addTypedCategory" promptText="Type or choose a category" HBox.hgrow="ALWAYS" />
+            <Button onAction="#showSuggestions" styleClass="category-picker-dropdown" text="▼" />
+         </children>
+      </HBox>
+      <FlowPane fx:id="selectedTags" hgap="6.0" vgap="6.0" />
+      <Label fx:id="hint" styleClass="category-picker-hint" wrapText="true" />
+   </children>
+</VBox>

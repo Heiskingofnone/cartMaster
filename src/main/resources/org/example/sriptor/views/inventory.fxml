@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+
+<AnchorPane minHeight="0.0" minWidth="0.0" styleClass="inventory-root" stylesheets="@inventory.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.inventoryController">
+   <children>
+      <VBox spacing="16.0" AnchorPane.bottomAnchor="20.0" AnchorPane.leftAnchor="24.0" AnchorPane.rightAnchor="24.0" AnchorPane.topAnchor="20.0">
+         <children>
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
+               <children>
+                  <VBox HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="inventory-title" text="Inventory">
+                           <font><Font name="System Bold" size="26.0" /></font>
+                        </Label>
+                     </children>
+                  </VBox>
+                  <Button onAction="#manageCategories" styleClass="secondary-button" text="Manage Categories" />
+                  <Button fx:id="manageWarehousesButton" onAction="#manageWarehouses" styleClass="secondary-button" text="Manage Warehouses" />
+                  <Button fx:id="addProductButton" onAction="#addProduct" styleClass="primary-button" text="Add Product" />
+               </children>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="inventory-toolbar">
+               <children>
+                  <Label fx:id="inventoryScopeLabel" styleClass="toolbar-label" text="ALL LOCATIONS — COMBINED STOCK" />
+                  <ComboBox fx:id="locationSelector" prefWidth="190.0" promptText="Inventory location" />
+                  <TextField fx:id="searchField" promptText="Search products, categories, or SKU..." HBox.hgrow="ALWAYS" />
+               </children>
+               <padding><Insets bottom="10.0" left="14.0" right="14.0" top="10.0" /></padding>
+            </HBox>
+            <TableView fx:id="productTable" VBox.vgrow="ALWAYS">
+               <placeholder>
+                  <Label text="No products found. Add a product to get started." />
+               </placeholder>
+               <columns>
+                  <TableColumn fx:id="nameColumn" prefWidth="250.0" text="Product" />
+                  <TableColumn fx:id="categoryColumn" prefWidth="180.0" text="Category" />
+                  <TableColumn fx:id="quantityColumn" prefWidth="130.0" text="Stock" />
+                  <TableColumn fx:id="priceColumn" prefWidth="170.0" text="Selling Price" />
+                  <TableColumn fx:id="statusColumn" prefWidth="160.0" text="Status" />
+                  <TableColumn fx:id="actionsColumn" prefWidth="260.0" sortable="false" text="Actions" />
+               </columns>
+            </TableView>
+         </children>
+      </VBox>
+   </children>
+</AnchorPane>

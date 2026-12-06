@@ -80,6 +80,7 @@ public class AnalyticsService {
         }
 
         LocalDate today = LocalDate.now();
+        // Use half-open date ranges so adjacent reporting periods never double-count a boundary day.
         LocalDate startDate = switch (period) {
             case DAILY -> today;
             case WEEKLY -> today.with(DayOfWeek.MONDAY);

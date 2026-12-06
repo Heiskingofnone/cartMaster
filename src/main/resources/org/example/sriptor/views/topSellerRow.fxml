@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+
+<StackPane fx:id="bar" maxWidth="1.7976931348623157E308" prefHeight="28.0" styleClass="top-seller-track" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.topSellerRowController">
+   <children>
+      <Region fx:id="fill" maxHeight="1.7976931348623157E308" styleClass="top-seller-fill" />
+      <Label fx:id="nameLabel" maxWidth="1.7976931348623157E308" styleClass="top-seller-name" text="Product name" />
+      <Label fx:id="unitsLabel" styleClass="top-seller-units" text="0 sold" StackPane.alignment="CENTER_RIGHT" />
+   </children>
+</StackPane>
