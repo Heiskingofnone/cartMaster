@@ -4,12 +4,16 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <AnchorPane styleClass="shop-root" stylesheets="@shop.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.shopController">
    <children>
@@ -17,66 +21,118 @@
          <children>
             <HBox alignment="CENTER_LEFT" spacing="12.0">
                <children>
-                  <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                  <VBox spacing="3.0">
                      <children>
                         <Label styleClass="shop-title" text="Shops" />
-                        <Label styleClass="shop-subtitle" text="Configure shop details and assign team members. Manage products in Inventory." />
+                        <Label styleClass="shop-subtitle" text="Manage shop details and the people who work there." />
                      </children>
                   </VBox>
                </children>
             </HBox>
-            <HBox spacing="14.0" VBox.vgrow="ALWAYS">
+            <HBox spacing="16.0" VBox.vgrow="ALWAYS">
                <children>
-                  <VBox spacing="9.0" styleClass="shop-panel" HBox.hgrow="ALWAYS">
+                  <VBox minWidth="300.0" prefWidth="360.0" maxWidth="420.0" spacing="12.0" styleClass="shop-panel shop-location-panel">
                      <children>
-                        <Label styleClass="shop-section-title" text="Locations" />
-                        <TableView fx:id="storesTable" VBox.vgrow="ALWAYS">
-                           <placeholder><Label text="No shops found." /></placeholder>
-                           <columns>
-                              <TableColumn fx:id="shopNameColumn" prefWidth="180.0" text="Shop" />
-                              <TableColumn fx:id="locationColumn" prefWidth="180.0" text="Location" />
-                              <TableColumn fx:id="currencyColumn" prefWidth="85.0" text="Currency" />
-                           </columns>
-                        </TableView>
-                        <HBox spacing="8.0">
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
                            <children>
-                              <TextField fx:id="nameField" promptText="Shop name" HBox.hgrow="ALWAYS" />
-                              <TextField fx:id="locationField" promptText="Location" HBox.hgrow="ALWAYS" />
-                              <ComboBox fx:id="currencyField" prefWidth="100.0" />
+                              <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                 <children>
+                                    <Label styleClass="shop-section-title" text="Locations" />
+                                    <Label styleClass="shop-subtitle" text="Select a shop to manage it." />
+                                 </children>
+                              </VBox>
+                              <Button fx:id="emptyNewShopButton" onAction="#newShop" styleClass="shop-secondary-button" text="+ Add shop" />
                            </children>
                         </HBox>
-                        <HBox alignment="CENTER_RIGHT" spacing="8.0">
-                           <children>
-                              <Button onAction="#newShop" styleClass="shop-secondary-button" text="New Shop" />
-                              <Button fx:id="saveShopButton" onAction="#saveShop" styleClass="shop-primary-button" text="Save Shop" />
-                           </children>
-                        </HBox>
+                        <ListView fx:id="storesTable" styleClass="shop-location-list" VBox.vgrow="ALWAYS">
+                           <placeholder><Label text="No shops available." /></placeholder>
+                        </ListView>
                      </children>
                      <padding><Insets bottom="14.0" left="14.0" right="14.0" top="14.0" /></padding>
                   </VBox>
-                  <VBox spacing="9.0" styleClass="shop-panel" HBox.hgrow="ALWAYS">
+                  <StackPane HBox.hgrow="ALWAYS">
                      <children>
-                        <Label fx:id="selectedShopLabel" styleClass="shop-section-title" text="Select a shop to manage its staff" />
-                        <Label styleClass="shop-subtitle" text="Admins can manage every shop. Managers may belong to multiple shops; Cashiers to one." wrapText="true" />
-                        <TableView fx:id="staffTable" VBox.vgrow="ALWAYS">
-                           <placeholder><Label text="Select a shop to see its assigned staff." /></placeholder>
-                           <columns>
-                              <TableColumn fx:id="staffNameColumn" prefWidth="150.0" text="Name" />
-                              <TableColumn fx:id="staffEmailColumn" prefWidth="190.0" text="Email" />
-                              <TableColumn fx:id="staffRoleColumn" prefWidth="100.0" text="Role" />
-                              <TableColumn fx:id="staffStatusColumn" prefWidth="90.0" text="Status" />
-                           </columns>
-                        </TableView>
-                        <HBox alignment="CENTER_RIGHT" spacing="8.0">
+                        <VBox fx:id="shopUnselectedState" alignment="CENTER" spacing="12.0" styleClass="shop-empty-state">
                            <children>
-                              <ComboBox fx:id="staffSelector" promptText="Choose a team member" HBox.hgrow="ALWAYS" />
-                              <Button fx:id="assignStaffButton" onAction="#assignStaff" styleClass="shop-primary-button" text="Assign" />
-                              <Button fx:id="removeStaffButton" onAction="#removeStaff" styleClass="shop-secondary-button" text="Remove" />
+                              <StackPane styleClass="shop-empty-icon">
+                                 <children>
+                                    <Circle radius="34.0" styleClass="shop-empty-icon-circle" />
+                                    <FontIcon iconLiteral="bi-shop" iconSize="27" styleClass="shop-empty-glyph" />
+                                 </children>
+                              </StackPane>
+                              <Label styleClass="shop-empty-title" text="Select a shop" />
+                              <Label styleClass="shop-empty-message" text="Choose a location on the left to view its settings and manage its team." textAlignment="CENTER" wrapText="true" />
                            </children>
-                        </HBox>
+                        </VBox>
+                        <VBox fx:id="shopEditorContent" spacing="14.0" visible="false" managed="false">
+                           <children>
+                              <VBox spacing="12.0" styleClass="shop-panel">
+                                 <children>
+                                    <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                       <children>
+                                          <VBox spacing="2.0" HBox.hgrow="ALWAYS">
+                                             <children>
+                                                <Label styleClass="shop-section-title" text="Shop details" />
+                                             </children>
+                                          </VBox>
+                                          <Button fx:id="saveShopButton" onAction="#saveShop" styleClass="shop-primary-button shop-save-button" text="Save changes" />
+                                       </children>
+                                    </HBox>
+                                    <HBox spacing="10.0">
+                                       <children>
+                                          <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                             <children>
+                                                <Label styleClass="shop-field-label" text="Shop name" />
+                                                <TextField fx:id="nameField" promptText="e.g. Downtown" />
+                                             </children>
+                                          </VBox>
+                                          <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                             <children>
+                                                <Label styleClass="shop-field-label" text="Location" />
+                                                <TextField fx:id="locationField" promptText="City or address" />
+                                             </children>
+                                          </VBox>
+                                          <VBox spacing="5.0">
+                                             <children>
+                                                <Label styleClass="shop-field-label" text="Currency" />
+                                                <ComboBox fx:id="currencyField" prefWidth="100.0" />
+                                             </children>
+                                          </VBox>
+                                       </children>
+                                    </HBox>
+                                 </children>
+                                 <padding><Insets bottom="16.0" left="18.0" right="18.0" top="16.0" /></padding>
+                              </VBox>
+                              <VBox spacing="10.0" styleClass="shop-panel" VBox.vgrow="ALWAYS">
+                                 <children>
+                                    <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                       <children>
+                                          <Label fx:id="selectedShopLabel" styleClass="shop-section-title" text="Team" />
+                                       </children>
+                                    </HBox>
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <ComboBox fx:id="staffSelector" maxWidth="Infinity" minWidth="220.0" promptText="Select a team member" HBox.hgrow="ALWAYS" />
+                                          <Button fx:id="assignStaffButton" minWidth="118.0" onAction="#assignStaff" styleClass="shop-primary-button" text="Assign to shop" />
+                                          <Button fx:id="removeStaffButton" minWidth="132.0" onAction="#removeStaff" styleClass="shop-secondary-button" text="Remove from shop" />
+                                       </children>
+                                    </HBox>
+                                    <TableView fx:id="staffTable" VBox.vgrow="ALWAYS">
+                                       <placeholder><Label text="No team members assigned. Choose someone above to add them to this shop." /></placeholder>
+                                       <columns>
+                                          <TableColumn fx:id="staffNameColumn" prefWidth="150.0" text="Name" />
+                                          <TableColumn fx:id="staffEmailColumn" prefWidth="190.0" text="Email" />
+                                          <TableColumn fx:id="staffRoleColumn" prefWidth="100.0" text="Role" />
+                                          <TableColumn fx:id="staffStatusColumn" prefWidth="90.0" text="Status" />
+                                       </columns>
+                                    </TableView>
+                                 </children>
+                                 <padding><Insets bottom="16.0" left="18.0" right="18.0" top="16.0" /></padding>
+                              </VBox>
+                           </children>
+                        </VBox>
                      </children>
-                     <padding><Insets bottom="14.0" left="14.0" right="14.0" top="14.0" /></padding>
-                  </VBox>
+                  </StackPane>
                </children>
             </HBox>
          </children>
