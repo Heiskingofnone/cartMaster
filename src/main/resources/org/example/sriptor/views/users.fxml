@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<AnchorPane minHeight="0.0" minWidth="0.0" styleClass="users-root" stylesheets="@users.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.usersController">
+   <children>
+      <VBox spacing="16.0" AnchorPane.bottomAnchor="20.0" AnchorPane.leftAnchor="24.0" AnchorPane.rightAnchor="24.0" AnchorPane.topAnchor="20.0">
+         <children>
+            <HBox alignment="CENTER_LEFT" spacing="14.0">
+               <children>
+                  <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="users-title" text="Users" />
+                        <Label styleClass="users-subtitle" text="Manage your team and their account access." />
+                     </children>
+                  </VBox>
+                  <Button onAction="#showInviteNotice" styleClass="users-primary-button" text="Invite user">
+                     <graphic><FontIcon iconLiteral="bi-person-plus" iconSize="15" /></graphic>
+                  </Button>
+               </children>
+            </HBox>
+            <HBox spacing="12.0">
+               <children>
+                  <VBox spacing="5.0" styleClass="users-summary-card" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="summary-caption" text="TEAM MEMBERS" />
+                        <Label fx:id="totalUsersValue" styleClass="summary-value" text="0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="5.0" styleClass="users-summary-card" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="summary-caption" text="ACTIVE" />
+                        <Label fx:id="activeUsersValue" styleClass="summary-value" text="0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="5.0" styleClass="users-summary-card" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="summary-caption" text="ADMINS" />
+                        <Label fx:id="adminUsersValue" styleClass="summary-value" text="0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="5.0" styleClass="users-summary-card" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="summary-caption" text="MANAGERS" />
+                        <Label fx:id="managerUsersValue" styleClass="summary-value" text="0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="5.0" styleClass="users-summary-card" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="summary-caption" text="CASHIERS" />
+                        <Label fx:id="cashierUsersValue" styleClass="summary-value" text="0" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+            <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="users-toolbar">
+               <children>
+                  <TextField fx:id="searchField" prefWidth="300.0" promptText="Search by name, email, or role..." HBox.hgrow="ALWAYS" />
+                  <ComboBox fx:id="roleFilter" prefWidth="150.0" promptText="All roles" />
+                  <ComboBox fx:id="statusFilter" prefWidth="145.0" promptText="Any status" />
+               </children>
+               <padding><Insets bottom="10.0" left="12.0" right="12.0" top="10.0" /></padding>
+            </HBox>
+            <StackPane VBox.vgrow="ALWAYS">
+               <children>
+                  <ScrollPane fx:id="cardsScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="users-scroll">
+                     <content>
+                        <FlowPane fx:id="userCards" hgap="14.0" vgap="14.0">
+                           <padding><Insets bottom="4.0" left="2.0" right="2.0" top="2.0" /></padding>
+                        </FlowPane>
+                     </content>
+                  </ScrollPane>
+                  <VBox fx:id="emptyState" alignment="CENTER" spacing="8.0" styleClass="users-empty-state" visible="false" managed="false">
+                     <children>
+                        <StackPane styleClass="empty-icon">
+                           <children><FontIcon iconLiteral="bi-people" iconSize="24" /></children>
+                        </StackPane>
+                        <Label fx:id="emptyTitle" styleClass="empty-title" text="No users found" />
+                        <Label fx:id="emptyMessage" styleClass="empty-message" text="Try changing your search or filters." />
+                     </children>
+                  </VBox>
+               </children>
+            </StackPane>
+         </children>
+      </VBox>
+   </children>
+</AnchorPane>

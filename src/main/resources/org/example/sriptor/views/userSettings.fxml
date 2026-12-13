@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<HBox styleClass="settings-shell" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.userSettingsController">
+   <children>
+      <VBox fx:id="sidebar" styleClass="settings-sidebar">
+         <children>
+            <Button fx:id="profileNav" maxWidth="1.7976931348623157E308" onAction="#showProfile" styleClass="settings-nav-button" text="Profile" />
+            <Button fx:id="roleNav" maxWidth="1.7976931348623157E308" onAction="#showRole" styleClass="settings-nav-button" text="Role &amp; access" />
+            <Button fx:id="actionsNav" maxWidth="1.7976931348623157E308" onAction="#showActions" styleClass="settings-nav-button" text="Account actions" />
+         </children>
+      </VBox>
+      <StackPane fx:id="contentPanel" styleClass="settings-content" HBox.hgrow="ALWAYS">
+         <children>
+            <VBox fx:id="profilePanel" spacing="13.0" styleClass="settings-section">
+               <children>
+                  <Label styleClass="settings-section-title" text="Profile" />
+                  <Label styleClass="settings-section-description" text="Update the contact details for this team member." wrapText="true" />
+                  <GridPane hgap="12.0" vgap="10.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="100.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="settings-form-label" text="First name" GridPane.rowIndex="0" />
+                        <TextField fx:id="firstNameField" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                        <Label styleClass="settings-form-label" text="Last name" GridPane.rowIndex="1" />
+                        <TextField fx:id="lastNameField" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                        <Label styleClass="settings-form-label" text="Email address" GridPane.rowIndex="2" />
+                        <TextField fx:id="emailField" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                        <Label styleClass="settings-form-label" text="Phone number" GridPane.rowIndex="3" />
+                        <TextField fx:id="phoneField" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                     </children>
+                  </GridPane>
+               </children>
+            </VBox>
+            <VBox fx:id="rolePanel" spacing="13.0" styleClass="settings-section" visible="false" managed="false">
+               <children>
+                  <Label styleClass="settings-section-title" text="Role &amp; access" />
+                  <Label styleClass="settings-section-description" text="A user's role determines the access they receive in the store." wrapText="true" />
+                  <GridPane hgap="12.0" vgap="10.0">
+                     <columnConstraints>
+                        <ColumnConstraints minWidth="100.0" />
+                        <ColumnConstraints hgrow="ALWAYS" />
+                     </columnConstraints>
+                     <children>
+                        <Label styleClass="settings-form-label" text="Assigned role" />
+                        <ComboBox fx:id="roleComboBox" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" />
+                     </children>
+                  </GridPane>
+                  <Label styleClass="settings-note" text="Store assignments and delegated approval limits will be added in a later settings pass." wrapText="true" />
+               </children>
+            </VBox>
+            <VBox fx:id="actionsPanel" spacing="13.0" styleClass="settings-section" visible="false" managed="false">
+               <children>
+                  <Label styleClass="settings-section-title" text="Account actions" />
+                  <Label styleClass="settings-section-description" text="Control whether this person can access the application." wrapText="true" />
+                  <Label fx:id="accountStatusLabel" styleClass="settings-section-description" />
+                  <Button fx:id="accountStatusButton" onAction="#toggleAccountStatus" styleClass="settings-danger-button" text="Deactivate account" />
+                  <Label styleClass="settings-note" text="Password reset and invitation controls will be available when email delivery is connected." wrapText="true" />
+               </children>
+            </VBox>
+         </children>
+      </StackPane>
+   </children>
+</HBox>

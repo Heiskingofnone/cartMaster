@@ -229,7 +229,12 @@ public class SignupController {
     public void signUp (Event event){
         try {
             //Takes SignupStatus as input rather than using magic numbers
-            SignupStatus Status = authService.signupNewUser(firstNameField.getText(), lastNameField.getText(), emailField.getText(), passwordField.getText(),  phoneNumberField.getText());
+            SignupStatus Status = authService.signupNewUser(
+                    firstNameField.getText(), lastNameField.getText(), emailField.getText(),
+                    passwordField.getText(), phoneNumberField.getText(),
+                    companyNameField.getText(), countryField.getText(),
+                    industryCombobox.getValue().name(), shopNameField.getText(), cityField.getText(),
+                    currencyComboBox.getValue().name());
             switch (Status){
                 case SUCCESS:
                     //TODO: Direct to landing page

@@ -71,6 +71,7 @@ public class hashArgon {
         int iterations = Integer.parseInt(params[1].substring(2));
         int parallelism = Integer.parseInt(params[2].substring(2));
         */
+        // The stored PHC string keeps its Base64 salt and digest in fixed positions.
         byte[] salt = Base64.getDecoder().decode(parts[4]);
         byte[] storedHash = Base64.getDecoder().decode(parts[5]);
 

@@ -13,12 +13,14 @@ public class user {
     private Boolean isActive;
     private String createdDate;
     private String updatedDate;
+    private String lastSignedIn;
     private CountryCodes countryCodes;
 
     //enums
     public enum Role{
         CASHIER("Cashier"),
-        ADMIN("Administrator");
+        MANAGER("Manager"),
+        ADMIN("Admin");
 
         private  final String displayName;
         Role(String displayName){
@@ -82,6 +84,9 @@ public class user {
     public void setUpdatedDate(String updatedDate) {
         this.updatedDate = updatedDate;
     }
+    public void setLastSignedIn(String lastSignedIn) {
+        this.lastSignedIn = lastSignedIn;
+    }
     public void setPhoneNumber(String phoneNumber){this.phoneNumber =phoneNumber;}
 
     
@@ -113,5 +118,5 @@ public class user {
     }
     public String getPhoneNumber(){return phoneNumber;}
     public String getUpdatedDate() {return updatedDate;}
+    public String getLastSignedIn() {return lastSignedIn;}
     }
-

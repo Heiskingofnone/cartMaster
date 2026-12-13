@@ -7,15 +7,13 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.text.Text;
-import javafx.stage.Modality;
 import javafx.stage.Stage;
 import org.example.sriptor.services.AuthService;
+import org.example.sriptor.models.user;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -70,7 +68,7 @@ public class loginController {
                 logger.info("Authenticated user; opening the main application window");
                 Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
                 try {
-                    mainWindowSetpage(stage);
+                    mainWindowSetpage(stage, authService.getAuthenticatedUser());
                 } catch (Exception e){
                     logger.error("Failed to open the main application window", e);
                 }
@@ -119,8 +117,21 @@ public class loginController {
             stage.setOnCloseRequest( event -> {event.consume(); logout(stage);});
 
     }
-    public void mainWindowSetpage(Stage stage) throws IOException{
-        Parent root = FXMLLoader.load(Objects.requireNonNull(getClass().getResource("/org/example/sriptor/views/mainWindow.fxml")));
+    public void mainWindowSetpage(Stage stage, user authenticatedUser) throws IOException{
+        FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                getClass().getResource("/org/example/sriptor/views/mainWindow.fxml")));
+        loader.setControllerFactory(type -> {
+            try {
+                Object controller = type.getDeclaredConstructor().newInstance();
+                if (controller instanceof mainWindowController mainController) {
+                    mainController.setAuthenticatedUser(authenticatedUser);
+                }
+                return controller;
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Unable to create the main window controller", e);
+            }
+        });
+        Parent root = loader.load();
         Scene previousScene = stage.getScene();
         double sceneWidth = previousScene != null && previousScene.getWidth() > 0
                 ? previousScene.getWidth() : 1366;
@@ -146,13 +157,9 @@ public class loginController {
     //Closes our application
     public void logout(Stage stage){
         logger.debug("Displaying application close confirmation");
-        Alert closeAlert = new Alert(Alert.AlertType.CONFIRMATION);
-        closeAlert.setTitle("Closing Cart Master");
-        closeAlert.setHeaderText("You are about to logout,");
-        closeAlert.setContentText("Do you want to save?");
-        closeAlert.initOwner(stage);
-        closeAlert.initModality(Modality.WINDOW_MODAL);
-        if(closeAlert.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK){
+        if (AppDialogService.confirm(stage, "Closing Cart Master",
+                "You are about to log out", "Do you want to save?",
+                "Log out", AppDialogService.Kind.CONFIRMATION)) {
             stage.setOnCloseRequest(null);
             stage.close();
         } else {

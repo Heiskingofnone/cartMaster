@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<VBox fx:id="card" alignment="TOP_CENTER" focusTraversable="true" onKeyPressed="#handleKeyPress" onMouseClicked="#openSettings" spacing="9.0" styleClass="user-card" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.sriptor.controllers.userCardController">
+   <children>
+      <HBox alignment="CENTER_RIGHT" styleClass="user-card-top">
+         <children>
+            <Label fx:id="roleLabel" styleClass="role-pill" text="Admin" />
+         </children>
+      </HBox>
+      <StackPane fx:id="avatar" styleClass="role-avatar">
+         <children><Label fx:id="initialsLabel" styleClass="role-avatar-initials" text="JD" /></children>
+      </StackPane>
+      <Label fx:id="nameLabel" styleClass="user-name" text="Team member" />
+      <Label fx:id="emailLabel" maxWidth="1.7976931348623157E308" styleClass="user-email" text="email@example.com" textOverrun="ELLIPSIS" />
+      <Label fx:id="statusLabel" styleClass="user-status" text="Active" />
+      <Label styleClass="summary-caption" text="LAST SIGNED IN" />
+      <Label fx:id="lastSignInLabel" styleClass="last-sign-in" text="Never signed in" />
+   </children>
+</VBox>
