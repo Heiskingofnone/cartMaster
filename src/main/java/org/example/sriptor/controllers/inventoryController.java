@@ -16,8 +16,12 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.control.Separator;
+import javafx.stage.Stage;
 import org.example.sriptor.dto.CategoryDTO;
 import org.example.sriptor.dto.ShopStockBalanceDTO;
 import org.example.sriptor.dto.StoreDTO;
@@ -34,8 +38,22 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class inventoryController {
+    enum ProductSection {
+        LOCATIONS("Stock by location"),
+        DETAILS("Product details"),
+        RECEIVE("Receive stock"),
+        MOVE("Move stock");
+
+        private final String label;
+
+        ProductSection(String label) {
+            this.label = label;
+        }
+    }
+
     private static final Logger logger = LoggerFactory.getLogger(inventoryController.class);
     private final InventoryService inventoryService = new InventoryService();
     private final storeDAO storeDAO = new storeDAO();
@@ -44,14 +62,13 @@ public class inventoryController {
 
     @FXML private TextField searchField;
     @FXML private ComboBox<StoreDTO> locationSelector;
-    @FXML private Label inventoryScopeLabel;
+    //@FXML private Label inventoryScopeLabel;
     @FXML private TableView<product> productTable;
     @FXML private TableColumn<product, String> nameColumn;
     @FXML private TableColumn<product, String> categoryColumn;
     @FXML private TableColumn<product, String> quantityColumn;
     @FXML private TableColumn<product, String> priceColumn;
     @FXML private TableColumn<product, String> statusColumn;
-    @FXML private TableColumn<product, Void> actionsColumn;
     @FXML private Button addProductButton;
     @FXML private Button manageWarehousesButton;
     private user authenticatedUser;
@@ -87,11 +104,28 @@ public class inventoryController {
                 new javafx.beans.property.ReadOnlyStringWrapper(
                         cell.getValue().getProductQuantity() == 0 ? "Out of stock" : "In stock"));
         statusColumn.setCellFactory(column -> new StatusCell());
-        actionsColumn.setCellFactory(column -> new ActionsCell());
         productTable.setItems(filteredProducts);
+        productTable.setRowFactory(table -> {
+            javafx.scene.control.TableRow<product> row = new javafx.scene.control.TableRow<>();
+            row.getStyleClass().add("inventory-clickable-row");
+            row.setOnMouseClicked(event -> {
+                if (!row.isEmpty() && event.getButton() == javafx.scene.input.MouseButton.PRIMARY
+                        && event.getClickCount() == 1) {
+                    showProductDetails(row.getItem());
+                }
+            });
+            row.setOnKeyPressed(event -> {
+                if (!row.isEmpty() && (event.getCode() == javafx.scene.input.KeyCode.ENTER
+                        || event.getCode() == javafx.scene.input.KeyCode.SPACE)) {
+                    showProductDetails(row.getItem());
+                    event.consume();
+                }
+            });
+            return row;
+        });
         searchField.textProperty().addListener((observable, oldValue, newValue) -> filterProducts(newValue));
         locationSelector.valueProperty().addListener((observable, oldValue, newValue) -> {
-            updateScopeLabel(newValue);
+            //updateScopeLabel(newValue);
             refreshProducts();
         });
         refreshLocations();
@@ -105,10 +139,6 @@ public class inventoryController {
             return;
         }
         showProductDialog(null);
-    }
-
-    private void editProduct(product item) {
-        showProductDialog(item);
     }
 
     private void showProductDialog(product existingProduct) {
@@ -238,28 +268,252 @@ public class inventoryController {
                 "Unable to complete this action", message, AppDialogService.Kind.ERROR);
     }
 
-    private void showProductStock(product item) {
+    private void showProductDetails(product item) {
         try {
-            List<ShopStockBalanceDTO> balances = storeDAO.getProductStockByLocation(item.getProductId());
-            VBox content = new VBox(10);
-            content.setPadding(new javafx.geometry.Insets(8));
-            content.getChildren().add(new Label("Combined stock: " + item.getProductQuantity()));
-            for (ShopStockBalanceDTO balance : balances) {
-                String label = balance.warehouse() ? balance.storeName() + " (Warehouse)" : balance.storeName();
-                content.getChildren().add(new Label(label + ": " + balance.quantity()));
-            }
+            FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                    getClass().getResource("/org/example/sriptor/views/inventoryProductDialog.fxml")));
+            HBox layout = loader.load();
+            inventoryProductDialogController viewController = loader.getController();
+            viewController.setCanManageInventory(canManageInventory());
+            VBox sectionContent = viewController.getSectionContent();
+            Label feedback = viewController.getFeedback();
+            Map<ProductSection, Button> navigationButtons = viewController.getNavigationButtons();
+            navigationButtons.forEach((section, button) ->
+                    button.setOnAction(event -> renderProductSection(
+                            section, item, sectionContent, feedback, navigationButtons)));
+
             Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setTitle("Stock by Location");
-            dialog.setHeaderText(item.getProductName());
+            dialog.setTitle(item.getProductName());
+            if (productTable.getScene() != null) {
+                dialog.initOwner(productTable.getScene().getWindow());
+            }
             dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
             dialog.getDialogPane().getStylesheets().add(Objects.requireNonNull(
                     getClass().getResource("/org/example/sriptor/views/inventory.css")).toExternalForm());
-            dialog.getDialogPane().setContent(content);
+            dialog.getDialogPane().setContent(layout);
+            dialog.getDialogPane().setPrefSize(840, 560);
+            dialog.getDialogPane().getStyleClass().addAll("inventory-root", "inventory-product-dialog");
+            dialog.setOnShown(event -> {
+                if (dialog.getDialogPane().getScene().getWindow() instanceof Stage stage) {
+                    stage.getIcons().setAll(new Image(Objects.requireNonNull(
+                            getClass().getResourceAsStream("/org/example/sriptor/assets/Cartmaster.png"))));
+                }
+            });
+
+            navigationButtons.get(ProductSection.LOCATIONS).fire();
             dialog.showAndWait();
-        } catch (SQLException e) {
-            logger.error("Failed to load location stock for product {}", item.getProductId(), e);
-            showError("Stock by location could not be loaded.");
+        } catch (IOException e) {
+            logger.error("Failed to load inventory product dialog", e);
+            showError("The product details could not be displayed.");
         }
+    }
+
+    private void renderProductSection(ProductSection section, product item,
+                                      VBox content, Label feedback,
+                                      Map<ProductSection, Button> navigationButtons) {
+        navigationButtons.values().forEach(button -> button.getStyleClass().remove("active"));
+        navigationButtons.get(section).getStyleClass().add("active");
+        content.getChildren().clear();
+        Label title = new Label(section.label);
+        title.getStyleClass().add("inventory-dialog-title");
+        Label description = new Label(switch (section) {
+            case LOCATIONS -> "Review the available stock across your locations.";
+            case DETAILS -> "Update the product information in your catalogue.";
+            case RECEIVE -> "Record stock purchased and choose where it was received.";
+            case MOVE -> "Transfer stock between a warehouse and a shop.";
+        });
+        description.getStyleClass().add("inventory-dialog-description");
+        content.getChildren().addAll(title, description, new Separator());
+
+        try {
+            switch (section) {
+                case LOCATIONS -> showLocationBalances(item, content);
+                case DETAILS -> showProductEditor(item, content, feedback);
+                case RECEIVE -> showReceiveStockForm(item, content, feedback, navigationButtons);
+                case MOVE -> showMoveStockForm(item, content, feedback, navigationButtons);
+            }
+        } catch (SQLException | IOException e) {
+            logger.error("Failed to load inventory section {} for product {}",
+                    section, item.getProductId(), e);
+            showError("This product section could not be loaded.");
+        }
+    }
+
+    private void showLocationBalances(product item, VBox content) throws SQLException {
+        List<ShopStockBalanceDTO> balances = storeDAO.getProductStockByLocation(item.getProductId());
+        int total = balances.stream().mapToInt(ShopStockBalanceDTO::quantity).sum();
+        Label totalLabel = new Label("Total stock: " + total);
+        totalLabel.getStyleClass().add("inventory-dialog-total");
+        content.getChildren().add(totalLabel);
+
+        if (balances.isEmpty()) {
+            content.getChildren().add(new Label("No inventory locations are available."));
+            return;
+        }
+        for (ShopStockBalanceDTO balance : balances) {
+            String locationName = balance.warehouse()
+                    ? balance.storeName() + " (Warehouse)" : balance.storeName();
+            HBox row = new HBox(12, new Label(locationName));
+            row.getStyleClass().add("inventory-location-row");
+            Label quantity = new Label(Integer.toString(balance.quantity()));
+            quantity.getStyleClass().add("inventory-location-quantity");
+            row.getChildren().add(quantity);
+            javafx.scene.layout.HBox.setHgrow(row.getChildren().get(0), Priority.ALWAYS);
+            content.getChildren().add(row);
+        }
+    }
+
+    private void showProductEditor(product item, VBox content, Label feedback)
+            throws SQLException, IOException {
+        List<CategoryDTO> categories = inventoryService.getCategories();
+        FXMLLoader loader = new FXMLLoader(Objects.requireNonNull(
+                getClass().getResource("/org/example/sriptor/views/productDialog.fxml")));
+        ScrollPane form = loader.load();
+        productDialogController formController = loader.getController();
+        formController.setData(categories, item);
+        formController.setManagerMode(managerMode);
+        content.getChildren().add(form.getContent());
+
+        Button save = new Button("Save changes");
+        save.getStyleClass().add("primary-button");
+        save.setOnAction(event -> {
+            try {
+                double cost = Double.parseDouble(formController.getCost());
+                double price = Double.parseDouble(formController.getPrice());
+                inventoryService.updateProduct(item, formController.getName(),
+                        formController.getSelectedCategories(), cost, price, formController.getSku());
+                refreshProducts();
+                feedback.setText("Product details saved.");
+            } catch (NumberFormatException e) {
+                showError("Enter valid numeric values for prices.");
+            } catch (IllegalArgumentException e) {
+                showError(e.getMessage());
+            } catch (SQLException e) {
+                logger.error("Failed to update product {}", item.getProductId(), e);
+                showError("The product could not be updated.");
+            }
+        });
+        content.getChildren().add(save);
+    }
+
+    private void showReceiveStockForm(product item, VBox content, Label feedback,
+                                      Map<ProductSection, Button> navigationButtons) throws SQLException {
+        List<StoreDTO> locations = storeDAO.getInventoryLocations();
+        if (locations.isEmpty()) {
+            content.getChildren().add(new Label("Create a warehouse or shop before receiving stock."));
+            return;
+        }
+
+        ComboBox<StoreDTO> location = new ComboBox<>(FXCollections.observableArrayList(locations));
+        StoreDTO selected = locationSelector.getValue();
+        StoreDTO defaultLocation = selected == null || selected.id() == null
+                ? locations.stream().filter(StoreDTO::warehouse).findFirst().orElse(locations.get(0))
+                : locations.stream().filter(option -> option.id().equals(selected.id()))
+                        .findFirst().orElse(locations.get(0));
+        location.setValue(defaultLocation);
+        TextField quantity = quantityField();
+        content.getChildren().addAll(
+                formRow("Received at", location),
+                formRow("Quantity received", quantity));
+
+        Button receive = new Button("Receive stock");
+        receive.getStyleClass().add("primary-button");
+        receive.setOnAction(event -> {
+            try {
+                int amount = Integer.parseInt(quantity.getText());
+                if (location.getValue() == null || amount <= 0) {
+                    throw new IllegalArgumentException("Choose a location and enter a quantity greater than zero.");
+                }
+                storeDAO.receiveStock(location.getValue().id(), item.getProductId(), amount);
+                refreshProducts();
+                renderProductSection(ProductSection.LOCATIONS, item, content, feedback, navigationButtons);
+                feedback.setText(amount + " units received at " + location.getValue().name() + ".");
+            } catch (NumberFormatException e) {
+                showError("Enter a valid quantity greater than zero.");
+            } catch (IllegalArgumentException e) {
+                showError(e.getMessage());
+            } catch (SQLException e) {
+                logger.error("Failed to receive stock for product {}", item.getProductId(), e);
+                showError("Stock could not be received.");
+            }
+        });
+        content.getChildren().add(receive);
+    }
+
+    private void showMoveStockForm(product item, VBox content, Label feedback,
+                                   Map<ProductSection, Button> navigationButtons) throws SQLException {
+        List<StoreDTO> locations = storeDAO.getInventoryLocations();
+        List<ShopStockBalanceDTO> balances = storeDAO.getProductStockByLocation(item.getProductId());
+        List<StoreDTO> sources = locations.stream()
+                .filter(location -> balances.stream().anyMatch(balance ->
+                        balance.storeId().equals(location.id()) && balance.quantity() > 0))
+                .toList();
+        if (sources.isEmpty()) {
+            content.getChildren().add(new Label("There is no stock available to move."));
+            return;
+        }
+
+        ComboBox<StoreDTO> source = new ComboBox<>(FXCollections.observableArrayList(sources));
+        ComboBox<StoreDTO> destination = new ComboBox<>();
+        source.valueProperty().addListener((observable, previous, selected) -> {
+            List<StoreDTO> targets = locations.stream()
+                    .filter(location -> selected == null || !location.id().equals(selected.id()))
+                    .toList();
+            destination.setItems(FXCollections.observableArrayList(targets));
+            destination.getSelectionModel().selectFirst();
+        });
+        source.getSelectionModel().selectFirst();
+        TextField quantity = quantityField();
+        content.getChildren().addAll(
+                formRow("From", source),
+                formRow("To", destination),
+                formRow("Quantity", quantity));
+
+        Button move = new Button("Move stock");
+        move.getStyleClass().add("primary-button");
+        move.setOnAction(event -> {
+            try {
+                if (source.getValue() == null || destination.getValue() == null
+                        || quantity.getText().isBlank()) {
+                    throw new IllegalArgumentException("Choose locations and enter a quantity.");
+                }
+                storeDAO.transferStock(source.getValue().id(), destination.getValue().id(),
+                        item.getProductId(), Integer.parseInt(quantity.getText()),
+                        uniqueIdentification.uuidToBytes(authenticatedUser.getUserId()), null);
+                refreshProducts();
+                String destinationName = destination.getValue().name();
+                renderProductSection(ProductSection.LOCATIONS, item, content, feedback, navigationButtons);
+                feedback.setText("Stock moved to " + destinationName + ".");
+            } catch (NumberFormatException e) {
+                showError("Enter a valid quantity.");
+            } catch (IllegalArgumentException e) {
+                showError(e.getMessage());
+            } catch (SQLException e) {
+                logger.error("Failed to move product stock {}", item.getProductId(), e);
+                showError("Stock could not be moved.");
+            }
+        });
+        content.getChildren().add(move);
+    }
+
+    private TextField quantityField() {
+        TextField quantity = new TextField();
+        quantity.setPromptText("Enter a whole number");
+        quantity.setTextFormatter(new javafx.scene.control.TextFormatter<>(change ->
+                change.getControlNewText().matches("\\d*") ? change : null));
+        return quantity;
+    }
+
+    private HBox formRow(String label, javafx.scene.Node control) {
+        Label fieldLabel = new Label(label);
+        fieldLabel.setMinWidth(130);
+        HBox row = new HBox(12, fieldLabel, control);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        if (control instanceof javafx.scene.layout.Region region) {
+            region.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(region, Priority.ALWAYS);
+        }
+        return row;
     }
 
     private void refreshLocations() {
@@ -279,15 +533,21 @@ public class inventoryController {
         }
     }
 
-    private void updateScopeLabel(StoreDTO selected) {
+   /* private void updateScopeLabel(StoreDTO selected) {
         inventoryScopeLabel.setText(selected == null || selected.id() == null
                 ? "ALL LOCATIONS"
                 : selected.name().toUpperCase(Locale.ROOT));
-    }
+    }*/
 
     private boolean isAdmin() {
         return authenticatedUser != null
                 && authenticatedUser.getRole().equals(user.Role.ADMIN.name());
+    }
+
+    private boolean canManageInventory() {
+        return authenticatedUser != null
+                && (authenticatedUser.getRole().equals(user.Role.ADMIN.name())
+                || authenticatedUser.getRole().equals(user.Role.MANAGER.name()));
     }
 
     @FXML
@@ -367,77 +627,6 @@ public class inventoryController {
         }
     }
 
-    private void moveProductStock(product item) {
-        if (authenticatedUser == null
-                || authenticatedUser.getRole().equals(user.Role.CASHIER.name())) {
-            showError("Only Admins and Managers can move stock between locations.");
-            return;
-        }
-        try {
-            List<StoreDTO> locations = storeDAO.getInventoryLocations();
-            List<ShopStockBalanceDTO> balances = storeDAO.getProductStockByLocation(item.getProductId());
-            List<StoreDTO> sources = locations.stream()
-                    .filter(location -> balances.stream().anyMatch(balance ->
-                            balance.storeId().equals(location.id()) && balance.quantity() > 0))
-                    .toList();
-            if (sources.isEmpty()) {
-                showError("This product has no stock to move.");
-                return;
-            }
-            ComboBox<StoreDTO> source = new ComboBox<>(FXCollections.observableArrayList(sources));
-            ComboBox<StoreDTO> destination = new ComboBox<>();
-            source.valueProperty().addListener((observable, previous, selected) -> {
-                List<StoreDTO> targets = locations.stream()
-                        .filter(location -> selected == null || !location.id().equals(selected.id()))
-                        .toList();
-                destination.setItems(FXCollections.observableArrayList(targets));
-                destination.getSelectionModel().selectFirst();
-            });
-            source.getSelectionModel().selectFirst();
-            TextField quantity = new TextField();
-            quantity.setPromptText("Quantity");
-            quantity.setTextFormatter(new javafx.scene.control.TextFormatter<>(change ->
-                    change.getControlNewText().matches("\\d*") ? change : null));
-            javafx.scene.layout.GridPane form = new javafx.scene.layout.GridPane();
-            form.setHgap(10);
-            form.setVgap(10);
-            form.addRow(0, new Label("From"), source);
-            form.addRow(1, new Label("To"), destination);
-            form.addRow(2, new Label("Quantity"), quantity);
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setTitle("Move Inventory");
-            dialog.setHeaderText(item.getProductName());
-            ButtonType move = new ButtonType("Move Stock", ButtonBar.ButtonData.OK_DONE);
-            dialog.getDialogPane().getButtonTypes().addAll(move, ButtonType.CANCEL);
-            dialog.getDialogPane().setContent(form);
-            dialog.getDialogPane().lookupButton(move).addEventFilter(
-                    javafx.event.ActionEvent.ACTION, event -> {
-                        try {
-                            if (source.getValue() == null || destination.getValue() == null
-                                    || quantity.getText().isBlank()) {
-                                throw new IllegalArgumentException("Choose locations and enter a quantity.");
-                            }
-                            storeDAO.transferStock(source.getValue().id(), destination.getValue().id(),
-                                    item.getProductId(), Integer.parseInt(quantity.getText()),
-                                    uniqueIdentification.uuidToBytes(authenticatedUser.getUserId()), null);
-                        } catch (IllegalArgumentException e) {
-                            event.consume();
-                            showError(e.getMessage());
-                        } catch (Exception e) {
-                            event.consume();
-                            logger.error("Failed to move product stock {}", item.getProductId(), e);
-                            showError("Stock could not be moved.");
-                        }
-                    });
-            if (dialog.showAndWait().filter(move::equals).isPresent()) {
-                refreshProducts();
-            }
-        } catch (SQLException e) {
-            logger.error("Failed to prepare stock movement for product {}", item.getProductId(), e);
-            showError("Stock movement options could not be loaded.");
-        }
-    }
-
     private final class StatusCell extends TableCell<product, String> {
         private final Label status;
 
@@ -465,42 +654,4 @@ public class inventoryController {
         }
     }
 
-    private final class ActionsCell extends TableCell<product, Void> {
-        private final HBox buttons = new HBox(6);
-        private final Button editButton = new Button("Edit");
-        private final Button stockButton = new Button("By location");
-        private final Button moveStockButton = new Button("Move stock");
-
-        private ActionsCell() {
-            editButton.getStyleClass().add("secondary-button");
-            stockButton.getStyleClass().add("secondary-button");
-            moveStockButton.getStyleClass().add("secondary-button");
-            editButton.setDisable(authenticatedUser == null
-                    || authenticatedUser.getRole().equals(user.Role.CASHIER.name()));
-            moveStockButton.setDisable(authenticatedUser == null
-                    || authenticatedUser.getRole().equals(user.Role.CASHIER.name()));
-            buttons.getChildren().addAll(editButton, stockButton, moveStockButton);
-            editButton.setOnAction(event -> {
-                if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
-                    editProduct(getTableView().getItems().get(getIndex()));
-                }
-            });
-            stockButton.setOnAction(event -> {
-                if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
-                    showProductStock(getTableView().getItems().get(getIndex()));
-                }
-            });
-            moveStockButton.setOnAction(event -> {
-                if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
-                    moveProductStock(getTableView().getItems().get(getIndex()));
-                }
-            });
-        }
-
-        @Override
-        protected void updateItem(Void item, boolean empty) {
-            super.updateItem(item, empty);
-            setGraphic(empty ? null : buttons);
-        }
-    }
 }
