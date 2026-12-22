@@ -3,10 +3,13 @@ package org.example.sriptor.controllers;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import org.example.sriptor.api.ApiClient;
 import org.example.sriptor.models.user;
+import org.example.sriptor.ui.ReAuthModal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,6 +24,7 @@ public class mainWindowController {
     @FXML private HBox inventoryNavItem;
     @FXML private HBox usersNavItem;
     @FXML private HBox shopNavItem;
+    @FXML private Label offlineIndicator;
 
     private AnchorPane dashboardView;
     private AnchorPane inventoryView;
@@ -33,6 +37,20 @@ public class mainWindowController {
     }
 
     public void initialize(){
+        offlineIndicator.setVisible(false);
+        offlineIndicator.setManaged(false);
+        ApiClient api = ApiClient.getInstance();
+        api.setOnSessionExpired(() -> {
+            if (centerPanel != null && centerPanel.getScene() != null) {
+                ReAuthModal.show(centerPanel.getScene().getWindow());
+            }
+        });
+        api.setOnNetworkError(message -> {
+            offlineIndicator.setText(message == null ? "Online — sync ready" : "Offline — work continues locally");
+            boolean offline = message != null;
+            offlineIndicator.setVisible(offline);
+            offlineIndicator.setManaged(offline);
+        });
         try {
             configureNavigationSelection();
             usersNavItem.setManaged(isAdmin());

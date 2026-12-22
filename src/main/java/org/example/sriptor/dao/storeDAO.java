@@ -306,6 +306,33 @@ public class storeDAO {
         }
     }
 
+    public void receiveStock(String storeId, String productId, int quantity) throws SQLException {
+        if (storeId == null || storeId.isBlank() || productId == null || productId.isBlank()) {
+            throw new IllegalArgumentException("Choose a location and product");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Received quantity must be greater than zero");
+        }
+
+        String sql = "INSERT INTO STORE_INVENTORY (store_id, product_id, quantity) VALUES (?, ?, ?) " +
+                "ON CONFLICT(store_id, product_id) DO UPDATE SET " +
+                "quantity = STORE_INVENTORY.quantity + excluded.quantity, " +
+                "updated_at = CURRENT_TIMESTAMP";
+        try (Connection connection = new connectDB().getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, storeId);
+            statement.setString(2, productId);
+            statement.setInt(3, quantity);
+            if (statement.executeUpdate() != 1) {
+                throw new SQLException("Received stock could not be recorded");
+            }
+            logger.info("Received {} units for product {} at location {}", quantity, productId, storeId);
+        } catch (SQLException e) {
+            logger.error("Failed to receive stock for product {} at location {}", productId, storeId, e);
+            throw e;
+        }
+    }
+
     public List<TransferHistoryDTO> getTransferHistory() throws SQLException {
         String sql = "SELECT t.transfer_date, p.product_name, source.store_name AS from_shop, " +
                 "target.store_name AS to_shop, t.quantity, " +

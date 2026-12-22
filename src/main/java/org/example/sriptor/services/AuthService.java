@@ -14,6 +14,10 @@ import java.sql.SQLException;
 import java.util.UUID;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import org.example.sriptor.api.ApiClient;
+import org.example.sriptor.services.AuthSession;
+import java.net.http.HttpResponse;
+import java.util.concurrent.CompletableFuture;
 
 import static org.example.sriptor.models.user.Role.ADMIN;
 
@@ -127,5 +131,78 @@ public class AuthService {
         return authenticatedUser;
     }
 
+    public CompletableFuture<loginController.LoginStatus> login(String email, String password) {
+        return ApiClient.getInstance().login(email, password)
+                .handle((response, failure) -> {
+                    if (failure != null) {
+                        loginController.LoginStatus localStatus = loginValidation(email, password);
+                        if (localStatus == loginController.LoginStatus.AUTHENTIC) {
+                            return loginController.LoginStatus.OFFLINE_AUTHENTIC;
+                        }
+                        return loginController.LoginStatus.NETWORK_ERROR;
+                    }
+                    if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                        ApiClient.storeLoginResult(response.body());
+                        AuthSession.UserInfo info = AuthSession.getInstance().getCurrentUser();
+                        if (info == null) {
+                            AuthSession.getInstance().saveSession(
+                                    AuthSession.getInstance().getAccessToken(),
+                                    AuthSession.getInstance().getRefreshToken(),
+                                    AuthSession.getInstance().getExpiresAt(),
+                                    new AuthSession.UserInfo(null, null, email));
+                        }
+                        authenticatedUser = createRuntimeUser(email, info);
+                        return loginController.LoginStatus.AUTHENTIC;
+                    }
+                    if (response.statusCode() == 401 || response.statusCode() == 403
+                            || response.statusCode() == 400 || response.statusCode() == 422
+                            || response.statusCode() == 404) {
+                        return loginController.LoginStatus.INAUTHENTIC;
+                    }
+                    return loginController.LoginStatus.FAILURE;
+                });
+    }
 
+    public void reauthenticate(String email, String password,
+                               java.util.function.Consumer<loginController.LoginStatus> callback) {
+        ApiClient.getInstance().reauthenticate(email, password).thenAccept(response -> {
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                ApiClient.storeLoginResult(response.body());
+                callback.accept(loginController.LoginStatus.AUTHENTIC);
+            } else if (response.statusCode() == 401 || response.statusCode() == 403) {
+                callback.accept(loginController.LoginStatus.INAUTHENTIC);
+            } else {
+                callback.accept(loginController.LoginStatus.FAILURE);
+            }
+        }).exceptionally(failure -> {
+            callback.accept(loginController.LoginStatus.NETWORK_ERROR);
+            return null;
+        });
+    }
+
+    public java.util.concurrent.CompletableFuture<java.net.http.HttpResponse<String>> refresh() {
+        return ApiClient.getInstance().refresh();
+    }
+
+    public java.util.concurrent.CompletableFuture<java.net.http.HttpResponse<String>> logout() {
+        return ApiClient.getInstance().logout();
+    }
+
+    private user createRuntimeUser(String email, AuthSession.UserInfo info) {
+        java.util.UUID id = null;
+        if (info != null && info.id() != null) {
+            try { id = java.util.UUID.fromString(info.id()); } catch (IllegalArgumentException ignored) {}
+        }
+        String first = "";
+        String last = "";
+        if (info != null && info.fullName() != null && !info.fullName().isBlank()) {
+            String[] names = info.fullName().trim().split("\\s+", 2);
+            first = names[0];
+            if (names.length > 1) last = names[1];
+        }
+        user runtime = new user(id, first, last,
+                info == null || info.email() == null ? email : info.email(), null, user.Role.CASHIER, null);
+        runtime.setIsActive(true);
+        return runtime;
+    }
 }

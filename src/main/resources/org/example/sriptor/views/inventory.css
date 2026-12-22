@@ -27,6 +27,12 @@
     -fx-spacing: 12px;
 }
 
+.inventory-root .inventory-hint {
+    -fx-text-fill: #718099;
+    -fx-font-size: 11px;
+    -fx-padding: 0 2px;
+}
+
 .inventory-root .toolbar-label {
     -fx-text-fill: #53627A;
     -fx-font-size: 12px;
@@ -196,6 +202,15 @@
     -fx-background-color: #F4F7FF;
 }
 
+.inventory-root .table-row-cell.inventory-clickable-row {
+    -fx-cursor: hand;
+}
+
+.inventory-root .table-row-cell.inventory-clickable-row:hover {
+    -fx-background-color: #EEF3FF;
+    -fx-border-color: transparent transparent #DCE7FF transparent;
+}
+
 .inventory-root .table-row-cell:selected {
     -fx-background-color: #EAF0FF;
 }
@@ -237,4 +252,100 @@
 .inventory-root .scroll-bar .thumb {
     -fx-background-color: #C9D3E2;
     -fx-background-radius: 8px;
+}
+
+.inventory-product-dialog {
+    -fx-background-color: #FFFFFF;
+    -fx-padding: 0;
+}
+
+.inventory-product-dialog > .content {
+    -fx-padding: 0;
+}
+
+.inventory-dialog-layout {
+    -fx-background-color: #FFFFFF;
+}
+
+.inventory-dialog-navigation {
+    -fx-background-color: #F6F8FC;
+    -fx-padding: 18px 12px;
+    -fx-border-color: transparent #E5EAF2 transparent transparent;
+    -fx-border-width: 0 1px 0 0;
+}
+
+.inventory-dialog-navigation-title {
+    -fx-text-fill: #78869B;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 8px 7px 8px;
+}
+
+.inventory-root .inventory-dialog-nav-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-border-color: transparent;
+    -fx-text-fill: #53627A;
+    -fx-font-size: 12px;
+    -fx-padding: 10px 11px;
+    -fx-cursor: hand;
+}
+
+.inventory-root .inventory-dialog-nav-button:hover {
+    -fx-background-color: #EAF0FF;
+    -fx-text-fill: #2456D8;
+}
+
+.inventory-root .inventory-dialog-nav-button.active {
+    -fx-background-color: #E4ECFF;
+    -fx-text-fill: #2456D8;
+    -fx-font-weight: bold;
+}
+
+.inventory-dialog-content {
+    -fx-background-color: #FFFFFF;
+    -fx-padding: 0 14px 12px 0;
+}
+
+.inventory-dialog-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+
+.inventory-dialog-scroll > .viewport {
+    -fx-background-color: #FFFFFF;
+}
+
+.inventory-root .inventory-dialog-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.inventory-root .inventory-dialog-description {
+    -fx-text-fill: #718099;
+    -fx-font-size: 12px;
+}
+
+.inventory-root .inventory-dialog-total {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 4px 0;
+}
+
+.inventory-root .inventory-location-row {
+    -fx-alignment: center-left;
+    -fx-background-color: #F8FAFD;
+    -fx-background-radius: 9px;
+    -fx-padding: 12px 14px;
+}
+
+.inventory-root .inventory-location-quantity {
+    -fx-font-weight: bold;
+}
+
+.inventory-root .inventory-dialog-feedback {
+    -fx-text-fill: #18864B;
+    -fx-font-size: 11px;
+    -fx-padding: 0 8px;
 }
