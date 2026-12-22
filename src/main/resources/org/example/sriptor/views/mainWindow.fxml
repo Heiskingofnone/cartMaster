@@ -94,6 +94,11 @@
             </VBox>
             <VBox alignment="TOP_CENTER" minHeight="0.0" minWidth="0.0" HBox.hgrow="ALWAYS">
                <children>
+                  <HBox minHeight="30.0" prefHeight="30.0" maxHeight="30.0" alignment="CENTER_RIGHT">
+                     <children>
+                        <Label fx:id="offlineIndicator" text="Offline — work continues locally" styleClass="offline-indicator" />
+                     </children>
+                  </HBox>
                   <HBox minHeight="30.0" prefHeight="30.0" maxHeight="30.0" />
                   <AnchorPane fx:id="centerPanel" minHeight="0.0" minWidth="0.0" styleClass="centerPanel" VBox.vgrow="ALWAYS">
                      <VBox.margin>
