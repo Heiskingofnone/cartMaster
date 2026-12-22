@@ -69,6 +69,24 @@ public final class ApiClient {
                 .POST(HttpRequest.BodyPublishers.ofString(json)), false);
     }
 
+    public CompletableFuture<HttpResponse<String>> signup(String firstName, String lastName, String email,
+                                                           String phoneNumber, String password,
+                                                           String organizationName, String country, String industry) {
+        String json = "{"
+                + "\"firstName\":" + quote(firstName) + ","
+                + "\"lastName\":" + quote(lastName) + ","
+                + "\"email\":" + quote(email) + ","
+                + "\"phoneNumber\":" + quote(phoneNumber) + ","
+                + "\"password\":" + quote(password) + ","
+                + "\"organizationName\":" + quote(organizationName) + ","
+                + "\"country\":" + quote(country) + ","
+                + "\"industry\":" + quote(industry)
+                + "}";
+        return send(HttpRequest.newBuilder(authEndpoint("signup"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json)), false);
+    }
+
     public CompletableFuture<HttpResponse<String>> reauthenticate(String email, String password) {
         return login(email, password);
     }
@@ -188,7 +206,24 @@ public final class ApiClient {
     }
 
     private static String quote(String value) {
-        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
+        StringBuilder escaped = new StringBuilder("\"");
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            switch (character) {
+                case '"' -> escaped.append("\\\"");
+                case '\\' -> escaped.append("\\\\");
+                case '\b' -> escaped.append("\\b");
+                case '\f' -> escaped.append("\\f");
+                case '\n' -> escaped.append("\\n");
+                case '\r' -> escaped.append("\\r");
+                case '\t' -> escaped.append("\\t");
+                default -> {
+                    if (character < 0x20) escaped.append(String.format("\\u%04x", (int) character));
+                    else escaped.append(character);
+                }
+            }
+        }
+        return escaped.append('"').toString();
     }
 
     private static URI uri(String path) {
