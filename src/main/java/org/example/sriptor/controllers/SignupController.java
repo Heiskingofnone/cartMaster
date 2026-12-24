@@ -1,6 +1,7 @@
 package org.example.sriptor.controllers;
 
 import javafx.collections.FXCollections;
+import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.fxml.FXML;
@@ -13,15 +14,14 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
+import org.example.sriptor.api.ApiClient;
 import org.example.sriptor.models.organizations;
 import org.example.sriptor.models.stores;
 import org.example.sriptor.models.user;
-import org.example.sriptor.services.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.sql.SQLException;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -80,9 +80,7 @@ public class SignupController {
     @FXML public Label errorLabel3;
     @FXML public Label errorLabel4;
 
-    //Services
-    private final AuthService authService = new AuthService();
-    public SignupController() throws SQLException {
+    public SignupController() {
     }
 
 
@@ -227,30 +225,61 @@ public class SignupController {
 
 
     public void signUp (Event event){
+        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
+        String localPhoneNumber = phoneNumberField.getText().replaceAll("\\D", "");
+        if (localPhoneNumber.startsWith("0")) {
+            localPhoneNumber = localPhoneNumber.substring(1);
+        }
+        String phoneNumber = countryCodesComboBox.getValue().toString() + localPhoneNumber;
+        verifyPhoneNumberNextButton.setDisable(true);
+        verifyPhoneNumberNextButton.setText("Creating account...");
         try {
-            //Takes SignupStatus as input rather than using magic numbers
-            SignupStatus Status = authService.signupNewUser(
-                    firstNameField.getText(), lastNameField.getText(), emailField.getText(),
-                    passwordField.getText(), phoneNumberField.getText(),
-                    companyNameField.getText(), countryField.getText(),
-                    industryCombobox.getValue().name(), shopNameField.getText(), cityField.getText(),
-                    currencyComboBox.getValue().name());
-            switch (Status){
-                case SUCCESS:
-                    //TODO: Direct to landing page
-                    break;
-                case ALREADY_EXISTS://TODO: Add popup that tells user that their credentials already exists in an account so they should either login or create a new user with different credentials
-                    logger.info("Account registration was not completed because the account already exists");
-                    Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-                    toLogInPage(stage);
-                    break;
-                case FAILURE:
-                    logger.error("Account registration could not be completed");
-                    //TODO: Add a an alert that tells the user thatt an error occurred and they should try and sign up later
-                    break;
-            }
+            ApiClient.getInstance().signup(firstNameField.getText().trim(), lastNameField.getText().trim(),
+                    emailField.getText().trim(), phoneNumber, passwordField.getText(),
+                    companyNameField.getText().trim(), countryField.getText().trim(),
+                    industryCombobox.getValue().name())
+                    .whenComplete((response, failure) -> Platform.runLater(() -> {
+                        verifyPhoneNumberNextButton.setDisable(false);
+                        verifyPhoneNumberNextButton.setText("Next");
+                        if (failure != null) {
+                            logger.warn("Backend signup request failed", failure);
+                            AppDialogService.showMessage(stage, "Sign-up failed", "Could not reach the server",
+                                    "Check your internet connection and try again.", AppDialogService.Kind.ERROR);
+                            return;
+                        }
+                        if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                            AppDialogService.showMessage(stage, "Account created", "Sign-up successful",
+                                    "Your account has been created. Please sign in.",
+                                    AppDialogService.Kind.CONFIRMATION);
+                            try {
+                                toLogInPage(stage);
+                            } catch (IOException e) {
+                                logger.error("Account was created, but the login screen could not be opened", e);
+                            }
+                            return;
+                        }
+                        if (response.statusCode() == 409) {
+                            AppDialogService.showMessage(stage, "Sign-up failed", "Account already exists",
+                                    "An account with this email already exists. Please sign in or use another email.",
+                                    AppDialogService.Kind.ERROR);
+                        } else if (response.statusCode() == 400 || response.statusCode() == 422) {
+                            AppDialogService.showMessage(stage, "Sign-up failed", "Please check your details",
+                                    "Some of the information was not accepted. Review the form and try again.",
+                                    AppDialogService.Kind.ERROR);
+                        } else {
+                            logger.warn("Backend signup returned HTTP status {}", response.statusCode());
+                            AppDialogService.showMessage(stage, "Sign-up failed", "Could not create account",
+                                    "The server could not complete your request. Please try again later.",
+                                    AppDialogService.Kind.ERROR);
+                        }
+                    }));
         }catch (Exception e){
             logger.error("Account registration failed", e);
+            verifyPhoneNumberNextButton.setDisable(false);
+            verifyPhoneNumberNextButton.setText("Next");
+            AppDialogService.showMessage(stage, "Sign-up failed", "Could not create account",
+                    "The server could not complete your request. Please try again later.",
+                    AppDialogService.Kind.ERROR);
         }
 
 
